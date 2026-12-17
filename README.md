@@ -1,45 +1,67 @@
-# NyayPath · Winter Hacks
+# NyayPath · AWS Winter Hacks 2026
 
-**Hackathon demo · Local reader and AWS deployment package**
+**Project for WeMakeDevs AWS Winter Hacks, part of the 2026 Bharat Builds Tour.**
 
-NyayPath reads a photographed, dictated or pasted notice. Start with the fictional heater dispute, verify the amount and dates, and inspect the sources. Try the returned cheque for receipt-based timing and a code mismatch. The eviction example demonstrates legal aid referral.
+NyayPath is a prototype notice reader for people who need help understanding an Indian legal notice. It reads photographed, scanned and typed notices, then helps users check extracted facts against the source, understand fictional examples and prepare to seek legal aid.
 
-## Start locally
+## The hackathon project
 
-Use Node.js 24 and npm. No AWS login is required. The first setup downloads the pinned speech model and copies OCR and speech assets into an ignored runtime directory. Subsequent starts reuse the local files.
+The Winter Hacks prompt is an opportunity to build and demonstrate with AWS. NyayPath's contribution is a privacy-minded, multilingual approach to notice review. It combines local document reading with a deployable AWS sample-verification backend.
+
+The prototype was developed for the AWS Winter Hacks event in December 2026. The initial plan and task notes are in [the build plan](docs/build-plan.md). Event links and a description of the release scope are in [the deployment guide](docs/deployment.md).
+
+## What the demo does
+
+- Reads PDF and image documents in the browser with OCR.
+- Accepts typed or dictated text, with English, Hindi, Telugu and Tamil interface options.
+- Lets users compare and correct extracted details beside the original notice.
+- Demonstrates source-based rule explanations and a simulated law update using clearly fictional scenarios.
+- Runs OCR, speech recognition, and playback locally in the browser.
+- Includes an AWS deployment package for Amplify, API Gateway, Lambda, Step Functions and DynamoDB. Its cloud API checks built-in example IDs only.
+
+The demo is a prototype, not legal advice. Personal documents stay in the browser. Personal-document conclusions and computed deadlines remain gated until independent legal and language review. The AWS sample endpoint is public after deployment, with a small request throttle and daily workflow quota.
+
+## Run locally
+
+Use Node.js 24 and npm. The first setup downloads the pinned speech model and copies OCR and speech assets into an ignored runtime directory. It needs internet access once. Subsequent starts reuse those files.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [the local reader](http://127.0.0.1:5173/) in Chrome. Camera and microphone access require localhost or HTTPS. Run `npm test` for the rule tests. For a production preview run `npm run build` then `npm run preview`. See [asset notes](docs/assets.md).
+Open http://127.0.0.1:5173. Camera and microphone access work on localhost or HTTPS. Run `npm test` for the rule and backend tests. For a production preview, run `npm run build` then `npm run preview`. See [asset notes](docs/assets.md).
 
-## What to try
+## Try the examples
 
-- Choose English, Hindi, Telugu or Tamil before reading. OCR handles English plus the selected script. Upload a JPG, PNG, WebP or PDF up to five pages and 15 MB. Alternatively, use the camera, paste text or dictate up to 25 seconds. Voice recognition may mistranscribe important words and digits.
-- Compare each value to the original. Use full-page zoom for uncertain matches. The parser uses patterns, primarily English document labels. It can miss unfamiliar dates, handwriting and complex layouts.
-- Only the samples and inputs explicitly confirmed as fictional get legal calculations. Personal documents get an organizer, sources and a neutral reply draft where applicable. Rules and language packs need independent human review.
-- Edit values to recalculate. Test the uncertainty checkbox, inspect the trace, listen in Hindi or English and download a text draft. The document stays in memory until reset or reload. Copied and downloaded text remains under your control.
-- In Law updates, simulate a rule change effective on 1 December 2026. Revisit the refund sample. Change the incident to an earlier date to see the historical version, then reset the simulation. Only simulation tickets persist in session storage. Briefcase uses fictional matters and sends no messages.
+1. Choose English, Hindi, Telugu or Tamil.
+2. Select a built-in fictional notice, or upload an example notice.
+3. Compare each extracted value with the source and correct errors.
+4. Mark a fictional built-in sample and confirm its details to view the illustrative rules.
+5. Explore Law updates and Briefcase for simulations.
 
-## AWS release
+The parser can miss handwriting, unfamiliar dates and complex layouts. Voice recognition may mistranscribe important words or digits. Verify all values against the notice.
 
-Run `npm run release` with Node.js 24, AWS CLI v2 and SAM CLI installed. This builds the site, validates the infrastructure, packages all three Lambda handlers and rehearses deployment using local fixtures. The output is in `release/`. Run `npm run rehearse` to recheck the existing package. Neither command needs a cloud login.
+## AWS deployment
 
-After credits are posted, follow the [deployment guide](docs/deployment.md) for the temporary login, account check, deployment, verification and cleanup. The release targets Amplify Hosting in Mumbai. Only an unchanged built-in sample ID goes to API Gateway, Lambda and Step Functions. DynamoDB stores quota counters and expiring synthetic traces. Documents, edits and voice processing stay in the browser. Cloud model access is optional for future work.
+Build and rehearse the release locally with Node.js 24, AWS CLI v2 and AWS SAM CLI:
 
-`npm run preflight` checks dependency pins, rendering, colors, local fonts, SAM and all three handlers without deploying. `npm run preflight:aws` adds optional read-only identity, Bedrock availability and Polly voice queries using the project profile. Model authorization is independent of this demo.
+```sh
+npm run release
+npm run rehearse
+```
 
-## Where to start
+These commands test and package the website, infrastructure and three Lambda functions. They do not deploy. When deploying to your own AWS account, first check that credits are posted, eligible for the chosen services, and sufficient for the expected usage. Follow the [AWS deployment guide](docs/deployment.md). AWS deployment targets Mumbai (`ap-south-1`). A real AWS deployment has not been published as part of this repository update.
 
-- [Build order, team responsibilities and acceptance checks](docs/build-plan.md)
-- [AWS deployment, spending checks and teardown](docs/deployment.md)
-- [UI UX Pro Max design system and accessibility rules](design-system/nyaypath/MASTER.md)
-- [SAM infrastructure](infra/template.yaml), [sample API](infra/api.ts) and [release command](scripts/deploy.mjs)
+## Repository guide
 
-Use synthetic inputs in this checkout. Keep private notices, credentials, account identifiers, login URLs and recordings out of commits. The React app and Lambda sample evaluator share the same TypeScript rules engine.
+- [Application source](src/)
+- [AWS infrastructure](infra/template.yaml)
+- [Deployment and cleanup instructions](docs/deployment.md)
+- [Hackathon build plan](docs/build-plan.md)
+- [Design system](design-system/nyaypath/MASTER.md)
+- [Fictional sample notice for upload](output/pdf/NyayPath-Fictional-Cheque-Notice.pdf)
 
 ## Attribution
 
-Planning and tooling used OpenAI Codex and [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill). Keep the AI tools list current in the final writeup. Retain upstream licenses for all reused assets and dependencies. See the [Winter Hacks brief](https://www.wemakedevs.org/aws/winter) and [tour rules](https://www.wemakedevs.org/aws/rules).
+Planning and development used OpenAI Codex and [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill). See [asset and license notes](docs/assets.md). All people and claims in the uploadable sample are fictional.
