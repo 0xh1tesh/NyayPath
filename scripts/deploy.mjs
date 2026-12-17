@@ -1,0 +1,268 @@
+import { execFileSync } from "node:child_process";
+import { setTimeout as sleep } from "node:timers/promises";
+import assert from "node:assert/strict";
+import { parseArgs } from "node:util";
+import { verifyRelease } from "./bundle.mjs";
+
+const stack = "nyaypath-demo";
+const region = "ap-south-1";
+const target = ["--region", region, "--profile", "nyaypath"];
+const stackArgs = ["--stack-name", stack];
+const branchArgs = ["--branch-name", "demo"];
+const env = {
+  ...process.env,
+  AWS_PAGER: "",
+  AWS_CLI_AUTO_PROMPT: "off",
+  SAM_CLI_TELEMETRY: "0",
+  AWS_EC2_METADATA_DISABLED: "true",
+};
+const operations = {
+  aws(...args) {
+    try {
+      const stdout = execFileSync(
+        "aws",
+        [...args, ...target, "--output", "json"],
+        { encoding: "utf8", env, stdio: "pipe", timeout: 60000 },
+      );
+      return JSON.parse(stdout);
+    } catch (e) {
+      const message = String(e.stderr ?? "");
+      if (
+        args[0] === "cloudformation" &&
+        args[1] === "describe-stacks" &&
+        message.includes("(ValidationError)") &&
+        message.includes("does not exist")
+      )
+        return null;
+      // Never echo the account identity, upload URL or service response.
+      throw Error(
+        "AWS CLI " +
+          args[0] +
+          " " +
+          args[1] +
+          " failed " +
+          (message.match(/\([\w.]+\)/)?.[0] ?? "") +
+          " (check the temporary nyaypath login and its permissions)",
+      );
+    }
+  },
+  sam(args) {
+    execFileSync("sam", args, {
+      stdio: "inherit",
+      env,
+      timeout: 45 * 60 * 1000,
+    });
+  },
+  request: (url, options) =>
+    fetch(url, {
+      ...options,
+      redirect: "error",
+      signal: AbortSignal.timeout(options?.method === "PUT" ? 600000 : 20000),
+    }),
+  sleep,
+};
+export function options(args) {
+  const { values } = parseArgs({
+    args,
+    options: {
+      account: { type: "string" },
+      "credits-confirmed": { type: "boolean" },
+      smoke: { type: "boolean" },
+    },
+  });
+  assert(
+    /^\d{12}$/.test(values.account ?? ""),
+    "Pass --account followed by your 12-digit AWS account number",
+  );
+  assert(
+    values.smoke || values["credits-confirmed"],
+    "No deployment. Confirm posted credits and spending coverage first, then use --credits-confirmed.",
+  );
+  return { account: values.account, smoke: !!values.smoke };
+}
+function inspect(io) {
+  const info = io.aws("cloudformation", "describe-stacks", ...stackArgs);
+  if (info === null) return null;
+  const current = info.Stacks[0];
+  const out = Object.fromEntries(
+    current.Outputs.map((x) => [x.OutputKey, x.OutputValue]),
+  );
+  assert(
+    current.StackName === stack &&
+      out.ReleaseOwner === "nyaypath-winter-v1" &&
+      current.Tags?.some((t) => t.Key === "Project" && t.Value === "NyayPath"),
+    "Refusing unrelated stack",
+  );
+  assert(
+    ["CREATE_COMPLETE", "UPDATE_COMPLETE", "UPDATE_ROLLBACK_COMPLETE"].includes(
+      current.StackStatus,
+    ),
+    "Inspect the current stack status before updating",
+  );
+  assert(
+    /^[a-z0-9]+$/.test(out.AppId) &&
+      out.SiteUrl === "https://demo." + out.AppId + ".amplifyapp.com",
+    "Unexpected Amplify site",
+  );
+  assert(
+    /^https:\/\/[a-z0-9]+\.execute-api\.ap-south-1\.amazonaws\.com$/.test(
+      out.ApiUrl,
+    ),
+    "Unexpected API endpoint",
+  );
+  return out;
+}
+async function publish(io, out, release) {
+  const args = ["--app-id", out.AppId, ...branchArgs];
+  const body = release.bind(out.ApiUrl);
+  const { jobId, zipUploadUrl } = io.aws(
+    "amplify",
+    "create-deployment",
+    ...args,
+  );
+  const url = new URL(zipUploadUrl);
+  assert(
+    jobId &&
+      url.protocol === "https:" &&
+      url.hostname.endsWith(".amazonaws.com"),
+    "Invalid upload destination",
+  );
+  const uploaded = await io.request(zipUploadUrl, { method: "PUT", body });
+  assert(uploaded.ok, "Upload failed with status " + uploaded.status);
+  io.aws("amplify", "start-deployment", ...args, "--job-id", jobId);
+  for (let i = 0; i < 120; i++) {
+    const { job } = io.aws("amplify", "get-job", ...args, "--job-id", jobId);
+    const state = job.summary.status;
+    if (state === "SUCCEED") return;
+    assert(
+      ["CREATED", "PENDING", "PROVISIONING", "RUNNING"].includes(state),
+      "Amplify deployment ended with " + state,
+    );
+    await io.sleep(5000);
+  }
+  throw Error(
+    "Check Amplify job status before retrying. The job took over 10 minutes.",
+  );
+}
+
+async function checkSite(io, out, release) {
+  const { SiteUrl: base, ApiUrl: api } = out;
+  // Allow the domain, TLS and the latest files time to propagate before starting workflows.
+  for (let i = 0; ; i++) {
+    try {
+      const root = await io.request(base + "/");
+      assert(
+        root.ok && (await root.text()).trim() === release.index.trim(),
+        "Unexpected homepage version",
+      );
+      assert(
+        root.headers
+          .get("content-security-policy")
+          ?.includes("frame-ancestors 'none'"),
+        "Missing browser protection headers",
+      );
+      const config = await io.request(base + "/nyaypath.json");
+      assert(
+        config.ok && (await config.json()).api === api,
+        "Unexpected API binding",
+      );
+      const main = release.index.match(/src="(\/assets\/index-[\w-]+\.js)"/)[1];
+      for (const path of [
+        main,
+        "/runtime/ort-wasm-simd-threaded.jsep.mjs",
+        "/runtime/ort-wasm-simd-threaded.jsep.wasm",
+      ]) {
+        const asset = await io.request(base + path, { method: "HEAD" });
+        const type = asset.headers.get("content-type") || "";
+        assert(
+          asset.ok &&
+            type.includes(
+              path.endsWith(".wasm") ? "application/wasm" : "javascript",
+            ),
+          "Check MIME type and availability of " + path,
+        );
+      }
+      break;
+    } catch (error) {
+      if (i === 17) throw error;
+      await io.sleep(5000);
+    }
+  }
+  for (const [sample, check] of [
+    [0, (r) => r.flags.includes("mismatch")],
+    [
+      1,
+      (r) =>
+        r.deadline === "2026-12-27" &&
+        r.flags.includes("short") &&
+        r.flags.includes("eraCheck"),
+    ],
+    [2, (r) => r.reason === "unsupported" && !r.deadline],
+  ]) {
+    const response = await io.request(api + "/v1/samples/" + sample, {
+      headers: { Origin: base },
+    });
+    assert(response.ok, "Sample endpoint status " + response.status);
+    assert(
+      response.headers.get("access-control-allow-origin") === base,
+      "Missing expected API origin",
+    );
+    const result = await response.json();
+    assert(
+      result.trace.mode === "SYNTHETIC" && check(result),
+      "Unexpected result for sample " + sample,
+    );
+  }
+}
+export async function execute(
+  args,
+  io = operations,
+  release = verifyRelease(),
+) {
+  assert(
+    io.aws("sts", "get-caller-identity").Account === args.account,
+    "The nyaypath profile points at a different account",
+  );
+  let out = inspect(io);
+  if (!args.smoke) {
+    io.sam([
+      "deploy",
+      ...target,
+      ...stackArgs,
+      "--template-file",
+      "release/template.yaml",
+      "--resolve-s3",
+      "--s3-prefix",
+      stack,
+      "--capabilities",
+      "CAPABILITY_IAM",
+      "--tags",
+      "Project=NyayPath",
+      "--no-confirm-changeset",
+      "--no-fail-on-empty-changeset",
+    ]);
+    out = inspect(io);
+    assert(out, "Stack outputs unavailable");
+    await publish(io, out, release);
+  }
+  assert(out, "The demo stack is missing");
+  await checkSite(io, out, release);
+  return out.SiteUrl;
+}
+
+if (import.meta.main) {
+  try {
+    const args = options(process.argv.slice(2));
+    const url = await execute(args);
+    console.log(
+      "OK   Website, runtime headers, API origin and all three samples verified at",
+      url,
+    );
+  } catch (e) {
+    console.error(
+      "Release stopped.",
+      e.message.replace(/https?:\/\/\S+\?\S+/g, "[redacted URL]"),
+    );
+    process.exitCode = 1;
+  }
+}

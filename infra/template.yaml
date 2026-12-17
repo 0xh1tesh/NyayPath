@@ -1,0 +1,186 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: NyayPath Winter Hacks - static reader and synthetic example verification
+Parameters:
+  DailyStarts:
+    Type: Number
+    Default: 500
+    MinValue: 1
+    MaxValue: 5000
+Resources:
+  WebApp:
+    Type: AWS::Amplify::App
+    Properties:
+      Name: !Ref AWS::StackName
+      Platform: WEB
+      CustomHeaders: |
+        customHeaders:
+          - pattern: '**'
+            headers:
+              - key: Referrer-Policy
+                value: no-referrer
+              - key: Permissions-Policy
+                value: camera=(self), microphone=(self), geolocation=()
+              - key: X-Content-Type-Options
+                value: nosniff
+              - key: Content-Security-Policy
+                value: "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' blob: data: https://*.execute-api.ap-south-1.amazonaws.com"
+      Tags:
+        - { Key: Project, Value: NyayPath }
+  WebBranch:
+    Type: AWS::Amplify::Branch
+    Properties:
+      AppId: !GetAtt WebApp.AppId
+      BranchName: demo
+      EnableAutoBuild: false
+      Stage: PRODUCTION
+  PublicApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: '$default'
+      CorsConfiguration:
+        AllowOrigins:
+          - !Sub 'https://demo.${WebApp.DefaultDomain}'
+        AllowMethods: [GET]
+        MaxAge: 300
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 2
+        ThrottlingBurstLimit: 5
+  Gateway:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: api-build/
+      Handler: api.handler
+      Runtime: nodejs24.x
+      Timeout: 15
+      MemorySize: 256
+      Environment:
+        Variables:
+          WORKFLOW_ARN: !Ref Workflow
+          TRACE_TABLE: !Ref SessionState
+          MAX_STARTS: !Ref DailyStarts
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: states:StartSyncExecution
+              Resource: !Ref Workflow
+            - Effect: Allow
+              Action: [dynamodb:UpdateItem, dynamodb:PutItem]
+              Resource: !GetAtt SessionState.Arn
+      Events:
+        Sample:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref PublicApi
+            Path: '/v1/samples/{sample}'
+            Method: GET
+            PayloadFormatVersion: '2.0'
+      Tags: { Project: NyayPath }
+  GatewayLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${Gateway}'
+      RetentionInDays: 3
+  SessionState:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      KeySchema:
+        - { AttributeName: sessionId, KeyType: HASH }
+        - { AttributeName: item, KeyType: RANGE }
+      AttributeDefinitions:
+        - { AttributeName: sessionId, AttributeType: S }
+        - { AttributeName: item, AttributeType: S }
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+      SSESpecification: { SSEEnabled: true }
+      Tags:
+        - { Key: Project, Value: NyayPath }
+  Probe:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: probe/
+      Handler: handler.handler
+      Runtime: nodejs24.x
+      MemorySize: 128
+      Timeout: 5
+      Tags: { Project: NyayPath }
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Target: es2022
+        Format: esm
+        OutExtension: ['.js=.mjs']
+        EntryPoints: [handler.ts]
+  ProbeLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${Probe}'
+      RetentionInDays: 3
+  DemoRules:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: generated/
+      Handler: evaluate.handler
+      Runtime: nodejs24.x
+      MemorySize: 128
+      Timeout: 5
+      Tags: { Project: NyayPath }
+  RulesLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${DemoRules}'
+      RetentionInDays: 3
+  Workflow:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: EXPRESS
+      Logging:
+        Level: 'OFF'
+        IncludeExecutionData: false
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref Probe
+        - LambdaInvokePolicy:
+            FunctionName: !Ref DemoRules
+      Definition:
+        Comment: Only simulated examples by ID. Never include documents or personal details.
+        StartAt: Route
+        States:
+          Route:
+            Type: Choice
+            Choices:
+              - And:
+                  - Variable: $.sample
+                    IsPresent: true
+                  - Variable: $.sample
+                    IsNumeric: true
+                Next: EvaluateExample
+            Default: CheckRuntime
+          EvaluateExample:
+            Type: Task
+            Resource: !GetAtt DemoRules.Arn
+            Parameters:
+              sample.$: $.sample
+            End: true
+          CheckRuntime:
+            Type: Task
+            Resource: !GetAtt Probe.Arn
+            Parameters:
+              kind: readiness
+            End: true
+      Tags: { Project: NyayPath }
+Outputs:
+  WorkflowArn:
+    Value: !Ref Workflow
+  SessionTable:
+    Value: !Ref SessionState
+  AppId:
+    Value: !GetAtt WebApp.AppId
+  SiteUrl:
+    Value: !Sub 'https://demo.${WebApp.DefaultDomain}'
+  ApiUrl:
+    Value: !Sub 'https://${PublicApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  ReleaseOwner:
+    Value: nyaypath-winter-v1

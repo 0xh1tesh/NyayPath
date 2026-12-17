@@ -1,0 +1,72 @@
+{
+  "rules": {
+    "consumer": {
+      "id": "CPA-69",
+      "title": "Consumer Protection Act, 2019 · §69",
+      "from": "2020-07-20",
+      "years": 2,
+      "href": "https://www.indiacode.nic.in/bitstream/123456789/15256/5/A2019-35.pdf#page=28"
+    },
+    "forum": {
+      "id": "JUR-2021",
+      "title": "Consumer Protection Jurisdiction Rules, 2021 · rr 3–5",
+      "from": "2021-12-30",
+      "district": 5000000,
+      "state": 20000000,
+      "href": "https://consumeraffairs.gov.in/public/upload/files/232278_1732705029.pdf#page=2"
+    },
+    "cheque": {
+      "id": "NI-138-C",
+      "title": "Negotiable Instruments Act, 1881 · §138(c)",
+      "from": "2003-02-06",
+      "days": 15,
+      "href": "https://www.indiacode.nic.in/bitstream/123456789/15327/1/negotiable_instruments_act%2C_1881.pdf#page=28"
+    },
+    "era": {
+      "id": "BNS-358",
+      "title": "Bharatiya Nyaya Sanhita, 2023 · §358",
+      "from": "2024-07-01",
+      "href": "https://www.indiacode.nic.in/bitstream/123456789/20062/1/a2023-45.pdf#page=108"
+    }
+  },
+  "status": "demo",
+  "reviewer": null,
+  "checked": "2026-12-17",
+  "cases": [
+    {
+      "kind": "consumer",
+      "title": "Hyundai Motor India v. Shailendra Bhatnagar",
+      "topic": "2022 · Airbag failure",
+      "note": "The court upheld compensation. Collision damage and the airbag’s failure to deploy helped establish a defect.",
+      "href": "https://www.livelaw.in/pdf_upload/399-hyundai-motor-india-ltd-v-shailendra-bhatnagar-20-apr-2022-415511.pdf#page=1"
+    },
+    {
+      "kind": "consumer",
+      "title": "Maruti Udyog v. Susheel Kumar Gabgotra",
+      "topic": "2006 · Warranty terms",
+      "note": "The warranty covered the faulty part. The court ordered repair instead of replacing the entire vehicle.",
+      "href": "https://api.sci.gov.in/jonew/judis/27602.pdf#page=1"
+    },
+    {
+      "kind": "consumer",
+      "title": "Kandimalla Raghavaiah v. National Insurance",
+      "topic": "2009 · Delayed claim",
+      "note": "The dates of a fire and the complaint mattered. The delayed claim failed under the earlier consumer law.",
+      "href": "https://indian-supreme-court-judgments.s3.ap-south-1.amazonaws.com/data/pdf/year%3D2009/english/2009_10_870_884_EN.pdf#page=1"
+    },
+    {
+      "kind": "cheque",
+      "title": "Suman Sethi v. Ajay K. Churiwal",
+      "topic": "2000 · Separate demands",
+      "note": "A notice survived a challenge because the cheque amount could be distinguished from extra charges.",
+      "href": "https://api.sci.gov.in/jonew/judis/20274.pdf#page=1"
+    },
+    {
+      "kind": "cheque",
+      "title": "C.C. Alavi Haji v. Palapetty Muhammed",
+      "topic": "2007 · Delivery evidence",
+      "note": "Correctly addressed registered post mattered. The court rejected a challenge based on non-receipt. Disputed service needs review.",
+      "href": "https://jajharkhand.in/wp/wp-content/judicial_updates_files/16_Negotiable_Instruments_Act/10_Notice/C.C._Alavi_Haji_vs_Palapetty_Muhammed_%26_Anr_on_18_May%2C_2007.PDF#page=1"
+    }
+  ]
+}
