@@ -43,6 +43,9 @@ import "@fontsource/lato/latin-700.css";
 import "@fontsource/noto-sans-devanagari/devanagari-400.css";
 import "@fontsource/noto-sans-telugu/telugu-400.css";
 import "@fontsource/noto-sans-tamil/tamil-400.css";
+import "@fontsource/noto-sans-kannada/kannada-400.css";
+import "@fontsource/noto-sans-bengali/bengali-400.css";
+import "@fontsource/noto-sans-malayalam/malayalam-400.css";
 import "./style.css";
 type Section = "home" | "reader" | "brief" | "updates";
 function CameraView({
@@ -599,8 +602,8 @@ function App() {
                       <button className="btn main" onClick={openHandoff}>
                         {t("bridgeOpen")}
                       </button>
-                      <button className="btn" lang="en" onClick={openLive}>
-                        Open as a live matter (AWS)
+                      <button className="btn" onClick={openLive}>
+                        {t("bridgeOpenLive")}
                       </button>
                     </div>
                   )}

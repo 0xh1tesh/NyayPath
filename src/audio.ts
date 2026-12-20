@@ -6,10 +6,12 @@ export function silence() {
   if (context) void context.close();
   context = undefined;
 }
+// Speech codes in the order of languages.ts.
+const speech = ["en", "hi", "te", "ta", "mr", "kn", "bn", "ml"];
 export async function speak(text: string, lang: number, done: () => void) {
   silence();
   const id = generation,
-    locale = lang === 1 ? "hi-IN" : "en-IN";
+    locale = (speech[lang] ?? "en") + "-IN";
   const voice = window.speechSynthesis
     ?.getVoices()
     .find((v) => v.localService && v.lang === locale);
@@ -31,7 +33,7 @@ export async function speak(text: string, lang: number, done: () => void) {
   const lib = await factory({ locateFile: (file: string) => path + file });
   if (id !== generation) return;
   const engine = new lib.eSpeakNGWorker();
-  const code = lang === 1 ? "hi" : "en";
+  const code = speech[lang] ?? "en";
   engine.set_voice(code, code, 0, 0, 0);
   engine.set_rate(150);
   const chunks: Int16Array[] = [];
@@ -116,6 +118,6 @@ export async function dictate(
     signal.addEventListener("abort", () => end(), { once: true });
     worker.onmessage = (e) => end(e.data.text);
     worker.onerror = () => end();
-    worker.postMessage({ audio, lang: ["en", "hi", "te", "ta"][language] });
+    worker.postMessage({ audio, lang: speech[language] ?? "en" });
   });
 }

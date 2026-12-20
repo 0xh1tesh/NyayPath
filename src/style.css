@@ -26,6 +26,22 @@ html:lang(ta) {
   font-family: "Noto Sans Tamil", Lato, sans-serif;
   --title: "Noto Sans Tamil", serif;
 }
+html:lang(mr) {
+  font-family: "Noto Sans Devanagari", Lato, sans-serif;
+  --title: "Noto Sans Devanagari", serif;
+}
+html:lang(kn) {
+  font-family: "Noto Sans Kannada", Lato, sans-serif;
+  --title: "Noto Sans Kannada", serif;
+}
+html:lang(bn) {
+  font-family: "Noto Sans Bengali", Lato, sans-serif;
+  --title: "Noto Sans Bengali", serif;
+}
+html:lang(ml) {
+  font-family: "Noto Sans Malayalam", Lato, sans-serif;
+  --title: "Noto Sans Malayalam", serif;
+}
 * {
   box-sizing: border-box;
 }
@@ -1479,4 +1495,15 @@ html:not(:lang(en)) .btn {
 }
 .lb-submit .form {
   max-width: 28rem;
+}
+.lb-security {
+  margin-top: 16px;
+}
+.lb-qr {
+  width: 200px;
+  height: 200px;
+  display: block;
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
 }

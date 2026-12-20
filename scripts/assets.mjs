@@ -12,7 +12,7 @@ function copy(from, to) {
   mkdirSync(dirname(root + to), { recursive: true });
   copyFileSync("node_modules/" + from, root + to);
 }
-for (const lang of ["eng", "hin", "tel", "tam"])
+for (const lang of ["eng", "hin", "tel", "tam", "mar", "kan", "ben", "mal"])
   copy(
     "@tesseract.js-data/" +
       lang +
@@ -49,6 +49,9 @@ for (const pkg of [
   "@fontsource/noto-sans-devanagari",
   "@fontsource/noto-sans-tamil",
   "@fontsource/noto-sans-telugu",
+  "@fontsource/noto-sans-kannada",
+  "@fontsource/noto-sans-bengali",
+  "@fontsource/noto-sans-malayalam",
   "tesseract.js",
   "tesseract.js-core",
   "@huggingface/transformers",

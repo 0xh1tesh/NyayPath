@@ -11,7 +11,7 @@ import {
   type Update,
 } from "../src/engine";
 import { bounds } from "../src/reader";
-import { pack } from "../src/languages";
+import { languages, pack } from "../src/languages";
 const consumer = extract(samples[0].join("\n")).data;
 const cheque = extract(samples[1].join("\n")).data;
 function goods(
@@ -80,10 +80,10 @@ describe("notice facts", () => {
     ])
       expect(bounds(box)).toBe(false);
   });
-  it("language packs have all four strings", () =>
+  it("language packs have a string for every language", () =>
     expect(
       Object.values(pack).every(
-        (row) => row.length === 4 && row.every(Boolean),
+        (row) => row.length === languages.length && row.every(Boolean),
       ),
     ).toBe(true));
 });

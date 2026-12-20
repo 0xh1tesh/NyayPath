@@ -150,7 +150,7 @@ export async function readDoc(
   const root = location.origin + "/runtime/";
   let page = 0;
   const worker = await createWorker(
-    ["eng", "eng+hin", "eng+tel", "eng+tam"][language],
+    ["eng", "eng+hin", "eng+tel", "eng+tam", "eng+mar", "eng+kan", "eng+ben", "eng+mal"][language],
     1,
     {
       workerPath: root + "worker.min.js",

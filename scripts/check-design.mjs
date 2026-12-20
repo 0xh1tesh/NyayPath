@@ -42,7 +42,9 @@ for (const [ink, paper] of pairs) {
 for (const [family, subset] of [
   ["eb-garamond", "latin"],
   ["lato", "latin"],
-  ...["devanagari", "tamil", "telugu"].map((s) => ["noto-sans-" + s, s]),
+  ...["devanagari", "tamil", "telugu", "kannada", "bengali", "malayalam"].map(
+    (s) => ["noto-sans-" + s, s],
+  ),
 ]) {
   const font = readFileSync(
     "node_modules/@fontsource/" +
@@ -55,4 +57,4 @@ for (const [family, subset] of [
   );
   assert.equal(font.toString("ascii", 0, 4), "wOF2");
 }
-console.log("OK  ", pairs.length, "color pairs and five local font families");
+console.log("OK  ", pairs.length, "color pairs and eight local font families");
