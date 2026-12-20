@@ -1,0 +1,26 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowListingIAMUsers",
+      "Effect": "Allow",
+      "Action": [
+        "iam:ListUsers"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ViewOwnSecurityCredentials",
+      "Effect": "Allow",
+      "Action": [
+        "iam:ListMFADevices",
+        "iam:ListAccessKeys",
+        "iam:ListServiceSpecificCredentials",
+        "iam:ListSSHPublicKeys",
+        "iam:ListSigningCertificates",
+        "iam:CreateAccessKey"
+      ],
+      "Resource": "arn:aws:iam::231063060924:user/${aws:username}"
+    }
+  ]
+}
