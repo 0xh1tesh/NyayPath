@@ -667,12 +667,12 @@ export function Briefcase({
   seed?: MatterSeed;
 }) {
   const switcher = (
-    <div className="lb-tabs" role="tablist" aria-label="Briefcase mode" lang="en">
+    <div className="lb-tabs" role="tablist" aria-label={t("bridgeMode")}>
       <button role="tab" aria-selected={!live} className={live ? "" : "on"} onClick={() => setLive(false)}>
-        Fictional demo
+        {t("bridgeModeDemo")}
       </button>
       <button role="tab" aria-selected={live} className={live ? "on" : ""} onClick={() => setLive(true)}>
-        Live Bridge (AWS)
+        {t("bridgeModeLive")}
       </button>
     </div>
   );
@@ -681,7 +681,7 @@ export function Briefcase({
       <>
         <h1 className="title">{t("brief")}</h1>
         {switcher}
-        <LiveBridge seed={seed} />
+        <LiveBridge seed={seed} lang={lang} />
       </>
     );
   const item = matters[idx];
