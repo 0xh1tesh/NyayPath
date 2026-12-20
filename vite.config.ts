@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 // Mirror the default Amplify headers on the local production preview.
 const headerBlock = readFileSync("infra/template.yaml", "utf8")
-  .split("CustomHeaders: |")[1]
+  .split(/CustomHeaders: (?:!Sub )?\|/)[1]
   .split("      Tags:")[0];
 const headers = Object.fromEntries(
   Array.from(

@@ -14,12 +14,19 @@ const args = options(["--account", account, "--credits-confirmed"]);
 const app = "dtest000000";
 const site = "https://demo." + app + ".amplifyapp.com";
 const api = "https://testing.execute-api.ap-south-1.amazonaws.com";
+const bridgeUrl = "https://bridgetest.execute-api.ap-south-1.amazonaws.com";
 const upload = "https://fixture.s3.ap-south-1.amazonaws.com/site.zip";
 const output = {
   ReleaseOwner: "nyaypath-winter-v1",
   SiteUrl: site,
   AppId: app,
   ApiUrl: api,
+  BridgeUrl: bridgeUrl,
+  BridgeClientId: "abcdefghijklmnopqrstuvwxyz",
+};
+const config = {
+  api,
+  bridge: { url: bridgeUrl, clientId: output.BridgeClientId, region: "ap-south-1" },
 };
 let deployed = false,
   uploaded = false,
@@ -91,7 +98,7 @@ const io = {
         filter: (entry) => ["index.html", "nyaypath.json"].includes(entry.name),
       });
       assert.equal(strFromU8(zip["index.html"]), release.index);
-      assert.deepEqual(JSON.parse(strFromU8(zip["nyaypath.json"])), { api });
+      assert.deepEqual(JSON.parse(strFromU8(zip["nyaypath.json"])), config);
       uploads++;
       uploaded = true;
       return new Response("");
@@ -101,7 +108,21 @@ const io = {
       return new Response(release.index, {
         headers: { "content-security-policy": "frame-ancestors 'none'" },
       });
-    if (url === site + "/nyaypath.json") return Response.json({ api });
+    if (url === site + "/nyaypath.json") return Response.json(config);
+    if (url.startsWith(bridgeUrl + "/")) {
+      assert.equal(init.headers.Origin, site);
+      if (init.method === "OPTIONS")
+        return new Response(null, {
+          status: 204,
+          headers: { "access-control-allow-origin": site },
+        });
+      const { api: bridgeApi } = await import("../release/BridgeFunction/bridge.mjs");
+      const response = await bridgeApi({
+        rawPath: url.slice(bridgeUrl.length),
+        requestContext: { http: { method: "GET" } },
+      });
+      return new Response(response.body, { status: response.statusCode });
+    }
     if (init?.method === "HEAD" && url.startsWith(site + "/"))
       return new Response(null, {
         headers: {

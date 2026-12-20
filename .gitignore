@@ -1,6 +1,7 @@
 # Keep browser sessions, cloud configuration and local data out of the public repo.
 .playwright-mcp/
 .aws/
+.claude/
 .aws-sam/
 samconfig.toml
 .env
@@ -32,6 +33,7 @@ Thumbs.db
 /.model-cache-base/
 /infra/generated/
 /infra/api-build/
+/infra/bridge-build/
 /release/
 
 # AWS local credentials and secrets

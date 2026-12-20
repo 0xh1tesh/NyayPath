@@ -1,19 +1,25 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: NyayPath Winter Hacks - static reader and synthetic example verification
+Description: NyayPath Winter Hacks - static reader, synthetic example verification and the Bridge matter workspace
 Parameters:
   DailyStarts:
     Type: Number
     Default: 500
     MinValue: 1
     MaxValue: 5000
+  InviteMinutes:
+    Type: Number
+    Default: 4320
+    MinValue: 1
+    MaxValue: 20160
+    Description: Invitation lifetime. Lower it in a test stack to exercise expiry.
 Resources:
   WebApp:
     Type: AWS::Amplify::App
     Properties:
       Name: !Ref AWS::StackName
       Platform: WEB
-      CustomHeaders: |
+      CustomHeaders: !Sub |
         customHeaders:
           - pattern: '**'
             headers:
@@ -24,7 +30,7 @@ Resources:
               - key: X-Content-Type-Options
                 value: nosniff
               - key: Content-Security-Policy
-                value: "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' blob: data: https://*.execute-api.ap-south-1.amazonaws.com"
+                value: "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' blob: data: https://*.execute-api.ap-south-1.amazonaws.com https://cognito-idp.ap-south-1.amazonaws.com https://${AWS::StackName}-docs-${AWS::AccountId}.s3.ap-south-1.amazonaws.com"
       Tags:
         - { Key: Project, Value: NyayPath }
   WebBranch:
@@ -171,6 +177,258 @@ Resources:
               kind: readiness
             End: true
       Tags: { Project: NyayPath }
+  # ---------- NyayPath Bridge: citizen-lawyer matter workspace ----------
+  BridgeUsers:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub '${AWS::StackName}-bridge-users'
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      Schema:
+        - { Name: email, AttributeDataType: String, Required: true, Mutable: true }
+        - { Name: name, AttributeDataType: String, Required: true, Mutable: true }
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 10
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireUppercase: false
+          RequireSymbols: false
+          TemporaryPasswordValidityDays: 3
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - { Name: verified_email, Priority: 1 }
+      MfaConfiguration: 'OFF'
+      UserPoolTags: { Project: NyayPath }
+  BridgeUsersClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref BridgeUsers
+      ClientName: bridge-web
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+      AccessTokenValidity: 60
+      IdTokenValidity: 60
+      RefreshTokenValidity: 12
+      TokenValidityUnits: { AccessToken: minutes, IdToken: minutes, RefreshToken: hours }
+      ReadAttributes: [email, email_verified, name]
+      WriteAttributes: [email, name]
+  BridgeLawyerGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId: !Ref BridgeUsers
+      GroupName: lawyer
+      Description: Advocate accounts. Assigned by an administrator; not proof of enrolment.
+  BridgeTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      KeySchema:
+        - { AttributeName: PK, KeyType: HASH }
+        - { AttributeName: SK, KeyType: RANGE }
+      AttributeDefinitions:
+        - { AttributeName: PK, AttributeType: S }
+        - { AttributeName: SK, AttributeType: S }
+        - { AttributeName: GSI1PK, AttributeType: S }
+        - { AttributeName: GSI1SK, AttributeType: S }
+        - { AttributeName: GSI2PK, AttributeType: S }
+        - { AttributeName: GSI2SK, AttributeType: S }
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - { AttributeName: GSI1PK, KeyType: HASH }
+            - { AttributeName: GSI1SK, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+        - IndexName: GSI2
+          KeySchema:
+            - { AttributeName: GSI2PK, KeyType: HASH }
+            - { AttributeName: GSI2SK, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+      SSESpecification: { SSEEnabled: true }
+      Tags:
+        - { Key: Project, Value: NyayPath }
+  BridgeDocs:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${AWS::StackName}-docs-${AWS::AccountId}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+            BucketKeyEnabled: true
+      VersioningConfiguration: { Status: Enabled }
+      LifecycleConfiguration:
+        Rules:
+          - Id: tidy
+            Status: Enabled
+            AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 }
+            NoncurrentVersionExpiration: { NoncurrentDays: 30 }
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: [!Sub 'https://demo.${WebApp.DefaultDomain}']
+            AllowedMethods: [PUT]
+            AllowedHeaders: [content-type]
+            MaxAge: 300
+      Tags:
+        - { Key: Project, Value: NyayPath }
+  BridgeDocsPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref BridgeDocs
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt BridgeDocs.Arn
+              - !Sub '${BridgeDocs.Arn}/*'
+            Condition:
+              Bool: { 'aws:SecureTransport': 'false' }
+  BridgeApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: '$default'
+      Auth:
+        DefaultAuthorizer: Cognito
+        Authorizers:
+          Cognito:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.amazonaws.com/${BridgeUsers}'
+              audience:
+                - !Ref BridgeUsersClient
+      CorsConfiguration:
+        AllowOrigins:
+          - !Sub 'https://demo.${WebApp.DefaultDomain}'
+        AllowMethods: [GET, POST, PATCH, DELETE]
+        AllowHeaders: [authorization, content-type]
+        MaxAge: 300
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 20
+        ThrottlingBurstLimit: 40
+  BridgeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: bridge-build/api/
+      Handler: bridge.api
+      Runtime: nodejs24.x
+      Timeout: 15
+      MemorySize: 512
+      Environment:
+        Variables:
+          BRIDGE_TABLE: !Ref BridgeTable
+          DOCS_BUCKET: !Sub '${AWS::StackName}-docs-${AWS::AccountId}'
+          INVITE_MINUTES: !Ref InviteMinutes
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:Query, dynamodb:BatchGetItem]
+              Resource:
+                - !GetAtt BridgeTable.Arn
+                - !Sub '${BridgeTable.Arn}/index/*'
+            - Effect: Allow
+              Action: [s3:PutObject, s3:GetObject]
+              Resource: !Sub 'arn:${AWS::Partition}:s3:::${AWS::StackName}-docs-${AWS::AccountId}/matter-files/*'
+      Events:
+        Read:
+          Type: HttpApi
+          Properties: { ApiId: !Ref BridgeApi, Path: '/{proxy+}', Method: GET, PayloadFormatVersion: '2.0' }
+        Create:
+          Type: HttpApi
+          Properties: { ApiId: !Ref BridgeApi, Path: '/{proxy+}', Method: POST, PayloadFormatVersion: '2.0' }
+        Change:
+          Type: HttpApi
+          Properties: { ApiId: !Ref BridgeApi, Path: '/{proxy+}', Method: PATCH, PayloadFormatVersion: '2.0' }
+        Remove:
+          Type: HttpApi
+          Properties: { ApiId: !Ref BridgeApi, Path: '/{proxy+}', Method: DELETE, PayloadFormatVersion: '2.0' }
+      Tags: { Project: NyayPath }
+  BridgeFunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${BridgeFunction}'
+      RetentionInDays: 3
+  BridgeValidator:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: bridge-build/files/
+      Handler: validate.validate
+      Runtime: nodejs24.x
+      Timeout: 60
+      MemorySize: 512
+      Environment:
+        Variables:
+          BRIDGE_TABLE: !Ref BridgeTable
+          DOCS_BUCKET: !Sub '${AWS::StackName}-docs-${AWS::AccountId}'
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:Query, dynamodb:BatchGetItem]
+              Resource:
+                - !GetAtt BridgeTable.Arn
+                - !Sub '${BridgeTable.Arn}/index/*'
+            - Effect: Allow
+              Action: [s3:GetObject, s3:DeleteObject]
+              Resource: !Sub 'arn:${AWS::Partition}:s3:::${AWS::StackName}-docs-${AWS::AccountId}/matter-files/*'
+      Events:
+        Uploaded:
+          Type: S3
+          Properties:
+            Bucket: !Ref BridgeDocs
+            Events: s3:ObjectCreated:*
+            Filter:
+              S3Key:
+                Rules:
+                  - { Name: prefix, Value: matter-files/ }
+      Tags: { Project: NyayPath }
+  BridgeValidatorLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${BridgeValidator}'
+      RetentionInDays: 3
+  BridgeReminders:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: bridge-build/remind/
+      Handler: remind.remind
+      Runtime: nodejs24.x
+      Timeout: 60
+      MemorySize: 256
+      Environment:
+        Variables:
+          BRIDGE_TABLE: !Ref BridgeTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:Query, dynamodb:BatchGetItem]
+              Resource:
+                - !GetAtt BridgeTable.Arn
+                - !Sub '${BridgeTable.Arn}/index/*'
+      Events:
+        Daily:
+          Type: Schedule
+          Properties:
+            Schedule: cron(30 3 * * ? *)
+            Description: Bridge date reminders at 09:00 IST
+      Tags: { Project: NyayPath }
+  BridgeRemindersLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${BridgeReminders}'
+      RetentionInDays: 3
 Outputs:
   WorkflowArn:
     Value: !Ref Workflow
@@ -182,5 +440,11 @@ Outputs:
     Value: !Sub 'https://demo.${WebApp.DefaultDomain}'
   ApiUrl:
     Value: !Sub 'https://${PublicApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  BridgeUrl:
+    Value: !Sub 'https://${BridgeApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  BridgeUserPool:
+    Value: !Ref BridgeUsers
+  BridgeClientId:
+    Value: !Ref BridgeUsersClient
   ReleaseOwner:
     Value: nyaypath-winter-v1

@@ -15,6 +15,9 @@ export const files = [
   "Gateway/api.mjs",
   "DemoRules/evaluate.mjs",
   "Probe/handler.mjs",
+  "BridgeFunction/bridge.mjs",
+  "BridgeValidator/validate.mjs",
+  "BridgeReminders/remind.mjs",
 ];
 const sha = (data) => createHash("sha256").update(data).digest("hex");
 const top = [
@@ -67,7 +70,10 @@ function checkSite(site) {
       "Unexpected site artifact " + key,
     );
   }
-  assert.deepEqual(JSON.parse(strFromU8(site["nyaypath.json"])), { api: null });
+  assert.deepEqual(JSON.parse(strFromU8(site["nyaypath.json"])), {
+    api: null,
+    bridge: null,
+  });
   const html = strFromU8(site["index.html"]);
   assert.match(html, /\/assets\/index-[\w-]+\.js/);
   for (const [, path] of html.matchAll(/(?:src|href)="\/([^"]+)"/g))
@@ -100,7 +106,7 @@ export function packageRelease() {
   console.log(
     "OK   Packaged",
     Object.keys(site).length,
-    "website files, template and three functions in release/",
+    "website files, template and six functions in release/",
   );
 }
 
@@ -122,10 +128,10 @@ export function verifyRelease() {
   checkSite(site);
   return {
     index: strFromU8(site["index.html"]),
-    bind(api) {
+    bind(config) {
       return zip({
         ...site,
-        "nyaypath.json": strToU8(JSON.stringify({ api })),
+        "nyaypath.json": strToU8(JSON.stringify(config)),
       });
     },
   };

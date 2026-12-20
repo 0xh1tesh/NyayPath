@@ -81,6 +81,23 @@ try {
     },
     outfile: "infra/api-build/api.mjs",
   });
+  for (const [dir, name] of [
+    ["api", "bridge"],
+    ["files", "validate"],
+    ["remind", "remind"],
+  ])
+    await build({
+      entryPoints: { [name]: "infra/bridge/handlers.ts" },
+      platform: "node",
+      target: "node24",
+      bundle: true,
+      format: "esm",
+      banner: {
+        js: "import { createRequire as createNodeRequire } from 'node:module'; const require = createNodeRequire(import.meta.url);",
+      },
+      outdir: "infra/bridge-build/" + dir,
+      outExtension: { ".js": ".mjs" },
+    });
   const flags = [
     "--region",
     "ap-south-1",
@@ -127,6 +144,21 @@ try {
     assert.deepEqual(JSON.parse(response.body), await demo.handler({ sample }));
   }
   assert.equal(records, 3);
+  const bridge = await import("../.aws-sam/build/BridgeFunction/bridge.mjs");
+  const anonymous = await bridge.api({
+    rawPath: "/matters",
+    requestContext: { http: { method: "GET" } },
+  });
+  assert.equal(anonymous.statusCode, 401);
+  for (const [fn, file, name] of [
+    ["BridgeValidator", "validate", "validate"],
+    ["BridgeReminders", "remind", "remind"],
+  ])
+    assert.equal(
+      typeof (await import(`../.aws-sam/build/${fn}/${file}.mjs`))[name],
+      "function",
+    );
+  console.log("OK   Packaged Bridge API rejects unauthenticated calls");
   console.log(
     "OK   SAM lint, build, local probe and packaged API with simulated AWS services",
   );

@@ -17,6 +17,7 @@
     "infra/probe",
     "infra/evaluate.ts",
     "infra/api.ts",
+    "infra/bridge",
     "tests",
     "vite.config.ts"
   ]
