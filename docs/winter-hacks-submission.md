@@ -9,14 +9,14 @@ The notice reader runs OCR and speech processing in the browser. It separates th
 The AWS release packages the site for Amplify in Mumbai. API Gateway and Lambda pass built-in sample IDs to Step Functions for deterministic verification. DynamoDB enforces the workflow quota and holds short-lived synthetic traces.
 
 The live Bridge is a matter workspace for a client and their advocate:
-- **Sign-in:** Cognito, with the `lawyer` group assigned only by an administrator. Every request passes a JWT authorizer on an HTTP API.
+- **Sign-in:** Cognito with SRP, so passwords are never sent, and optional authenticator-app two-step verification. The `lawyer` group is assigned only by an administrator. Every request passes a JWT authorizer on an HTTP API.
 - **Backend:** one Lambda checks matter membership and role permissions on every call. Data sits in a single-table DynamoDB design with point-in-time recovery. Writes use optimistic concurrency, so simultaneous edits cannot overwrite each other.
 - **Visibility:** each item is shared, team-only or lawyer-private. Non-members get "not found", so they cannot tell a matter exists, and each denial is audited.
 - **Documents:** files go to a private, versioned S3 bucket through short-lived presigned URLs. An S3-triggered validator checks size and file signature, records a SHA-256 hash and rejects disguised files.
 - **Reminders:** a daily EventBridge job re-checks each date before sending a reminder.
 - **Notifications:** neutral text only, never message content.
 
-Updates arrive by polling rather than AppSync subscriptions. There is no antivirus engine. Two-factor sign-in is off in the demo.
+Updates arrive by polling rather than AppSync subscriptions. There is no antivirus engine. Two-step verification is optional, not enforced.
 
 Development used OpenAI Codex, Claude Code and UI UX Pro Max. See [asset and license notes](assets.md) and [contributor credits](../CONTRIBUTORS.md).
 
