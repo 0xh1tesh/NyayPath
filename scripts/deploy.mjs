@@ -58,6 +58,9 @@ const operations = {
       ...options,
       redirect: "error",
       signal: AbortSignal.timeout(options?.method === "PUT" ? 600000 : 20000),
+    }).catch((e) => {
+      const why = e.cause?.code ?? e.cause?.message ?? e.message;
+      throw Error(`${options?.method ?? "GET"} ${new URL(url).host} failed: ${why}`);
     }),
   sleep,
 };
@@ -80,7 +83,8 @@ export function options(args) {
   );
   return { account: values.account, smoke: !!values.smoke };
 }
-function inspect(io) {
+// The first deployment of the Bridge starts from a stack without its outputs.
+function inspect(io, bridge = true) {
   const info = io.aws("cloudformation", "describe-stacks", ...stackArgs);
   if (info === null) return null;
   const current = info.Stacks[0];
@@ -110,11 +114,28 @@ function inspect(io) {
     ),
     "Unexpected API endpoint",
   );
+  assert(
+    (!bridge && out.BridgeUrl === undefined) ||
+      (/^https:\/\/[a-z0-9]+\.execute-api\.ap-south-1\.amazonaws\.com$/.test(
+        out.BridgeUrl,
+      ) &&
+        /^[a-z0-9]{20,30}$/.test(out.BridgeClientId) &&
+        out.BridgeUrl !== out.ApiUrl),
+    "Unexpected Bridge endpoint",
+  );
   return out;
 }
+export const siteConfig = (out) => ({
+  api: out.ApiUrl,
+  bridge: {
+    url: out.BridgeUrl,
+    clientId: out.BridgeClientId,
+    region: "ap-south-1",
+  },
+});
 async function publish(io, out, release) {
   const args = ["--app-id", out.AppId, ...branchArgs];
-  const body = release.bind(out.ApiUrl);
+  const body = release.bind(siteConfig(out));
   const { jobId, zipUploadUrl } = io.aws(
     "amplify",
     "create-deployment",
@@ -128,7 +149,10 @@ async function publish(io, out, release) {
     "Invalid upload destination",
   );
   const uploaded = await io.request(zipUploadUrl, { method: "PUT", body });
-  assert(uploaded.ok, "Upload failed with status " + uploaded.status);
+  if (!uploaded.ok) {
+    const detail = String(await uploaded.text?.().catch(() => "")).match(/<Code>([^<]+)<\/Code>/)?.[1];
+    throw Error("Upload failed with status " + uploaded.status + (detail ? " (" + detail + ")" : ""));
+  }
   io.aws("amplify", "start-deployment", ...args, "--job-id", jobId);
   for (let i = 0; i < 120; i++) {
     const { job } = io.aws("amplify", "get-job", ...args, "--job-id", jobId);
@@ -163,7 +187,9 @@ async function checkSite(io, out, release) {
       );
       const config = await io.request(base + "/nyaypath.json");
       assert(
-        config.ok && (await config.json()).api === api,
+        config.ok &&
+          JSON.stringify(await config.json()) ===
+            JSON.stringify(siteConfig(out)),
         "Unexpected API binding",
       );
       const main = release.index.match(/src="(\/assets\/index-[\w-]+\.js)"/)[1];
@@ -188,6 +214,23 @@ async function checkSite(io, out, release) {
       await io.sleep(5000);
     }
   }
+  // The Bridge must refuse anonymous calls and allow only the site origin.
+  const anonymous = await io.request(out.BridgeUrl + "/matters", {
+    headers: { Origin: base },
+  });
+  assert.equal(anonymous.status, 401, "Bridge accepted an anonymous call");
+  const preflight = await io.request(out.BridgeUrl + "/matters", {
+    method: "OPTIONS",
+    headers: {
+      Origin: base,
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "authorization,content-type",
+    },
+  });
+  assert(
+    preflight.headers.get("access-control-allow-origin") === base,
+    "Bridge CORS is not limited to the site",
+  );
   for (const [sample, check] of [
     [0, (r) => r.flags.includes("mismatch")],
     [
@@ -223,7 +266,7 @@ export async function execute(
     io.aws("sts", "get-caller-identity").Account === args.account,
     "The nyaypath profile points at a different account",
   );
-  let out = inspect(io);
+  let out = inspect(io, !!args.smoke);
   if (!args.smoke) {
     io.sam([
       "deploy",

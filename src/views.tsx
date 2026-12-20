@@ -1,4 +1,5 @@
 import { BridgeWorkspace } from "./BridgeWorkspace";
+import { LiveBridge, type MatterSeed } from "./LiveBridge";
 import { type BridgeEvent, type BridgeEvents, type BridgeRole } from "./bridge";
 import { useState, useEffect, useRef } from "react";
 import { checkSample, type Check as CloudCheck } from "./cloud";
@@ -650,6 +651,9 @@ export function Briefcase({
   history,
   update,
   samplePacket,
+  live,
+  setLive,
+  seed,
 }: {
   t: T;
   lang: number;
@@ -658,13 +662,35 @@ export function Briefcase({
   history: BridgeEvents;
   update: (role: BridgeRole, event: BridgeEvent) => void;
   samplePacket?: string;
+  live: boolean;
+  setLive: (live: boolean) => void;
+  seed?: MatterSeed;
 }) {
+  const switcher = (
+    <div className="lb-tabs" role="tablist" aria-label="Briefcase mode" lang="en">
+      <button role="tab" aria-selected={!live} className={live ? "" : "on"} onClick={() => setLive(false)}>
+        Fictional demo
+      </button>
+      <button role="tab" aria-selected={live} className={live ? "on" : ""} onClick={() => setLive(true)}>
+        Live Bridge (AWS)
+      </button>
+    </div>
+  );
+  if (live)
+    return (
+      <>
+        <h1 className="title">{t("brief")}</h1>
+        {switcher}
+        <LiveBridge seed={seed} />
+      </>
+    );
   const item = matters[idx];
   const date = dateText(shift(today, 28 + idx), lang);
   const message = t("update") + " " + date + ".";
   return (
     <>
       <h1 className="title">{t("brief")}</h1>
+      {switcher}
       <p>
         {t("sample")} · {dateText(today, lang)} · IST
       </p>

@@ -1,5 +1,6 @@
 import { advanceBridge, type BridgeEvents } from "./bridge";
-import { unchangedSample } from "./sample";
+import { evaluateSample, unchangedSample } from "./sample";
+import type { MatterSeed } from "./LiveBridge";
 import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -28,10 +29,12 @@ import {
 } from "lucide-react";
 import { locales, languages, translate, type T } from "./languages";
 import { Aid, Modal, type State } from "./common";
-import { type Update } from "./engine";
+import { ids, type Update } from "./engine";
 import { readDoc, sampleDoc, typed, type Paper } from "./reader";
 import { dictate, silence, captureSpeech } from "./audio";
 import { Review, Report, Briefcase, Watcher } from "./views";
+import { Landing } from "./Landing";
+import { Toaster } from "sonner";
 import "@fontsource/eb-garamond/latin-500.css";
 import "@fontsource/eb-garamond/latin-600.css";
 import "@fontsource/eb-garamond/latin-500-italic.css";
@@ -41,7 +44,7 @@ import "@fontsource/noto-sans-devanagari/devanagari-400.css";
 import "@fontsource/noto-sans-telugu/telugu-400.css";
 import "@fontsource/noto-sans-tamil/tamil-400.css";
 import "./style.css";
-type Section = "reader" | "brief" | "updates";
+type Section = "home" | "reader" | "brief" | "updates";
 function CameraView({
   t,
   close,
@@ -399,7 +402,7 @@ function Intake({
 }
 function App() {
   const [lang, setLang] = useState(0),
-    [section, setSection] = useState<Section>("reader"),
+    [section, setSection] = useState<Section>("home"),
     [state, setState] = useState<State | null>(null),
     [result, setResult] = useState(false),
     [aid, showAid] = useState(false),
@@ -407,6 +410,8 @@ function App() {
   const [matter, setMatter] = useState(0);
   const [bridge, setBridge] = useState<Record<number, BridgeEvents>>({});
   const [packets, setPackets] = useState<Record<number, string>>({});
+  const [live, setLive] = useState(false);
+  const [seed, setSeed] = useState<MatterSeed>();
   const [updates, setUpdates] = useState<Update>(() => {
     try {
       return JSON.parse(sessionStorage.getItem("demo-updates") || "{}");
@@ -431,6 +436,39 @@ function App() {
       .join("\n");
     setPackets((current) => ({ ...current, [handoffSample]: packet }));
     setMatter(handoffSample);
+    setLive(false);
+    go("brief");
+  }
+  // Only confirmed fields of an unchanged built-in sample and rule references
+  // leave the browser, and only after the user signs in and creates the matter.
+  function openLive() {
+    if (!state || (handoffSample !== 0 && handoffSample !== 1)) return;
+    const decision = evaluateSample(handoffSample);
+    setSeed({
+      title: ["Consumer Refund Dispute", "Cheque Bounce Notice"][handoffSample],
+      matterType: ["CONSUMER_DISPUTE", "CHEQUE_BOUNCE"][handoffSample],
+      description: "Opened from a confirmed fictional NyayPath sample notice.",
+      analysis: {
+        analysisId: "SAMPLE-" + handoffSample,
+        documentType: String(state.kind).slice(0, 40),
+        analysisStatus: "SAMPLE",
+        confirmedFields: ids
+          .filter((key) => state.fields[key])
+          .map((key) => ({
+            fieldId: String(key),
+            value: String(state.fields[key]).slice(0, 200),
+            confirmationStatus: "USER_CONFIRMED",
+          })),
+        ruleEvaluation: {
+          status: "COMPLETED",
+          ruleVersion: String(decision.trace.version ?? "").slice(0, 40),
+          route: String(decision.trace.route ?? "").slice(0, 40),
+          flags: decision.flags.map(String),
+        },
+        sourceReferences: decision.sourceKeys.map(String),
+      },
+    });
+    setLive(true);
     go("brief");
   }
 
@@ -468,7 +506,7 @@ function App() {
       </a>
       <header>
         <div className="wrap head">
-          <button className="brand" onClick={() => go("reader")}>
+          <button className="brand" onClick={() => go("home")}>
             <img src="/mark.svg" alt="" />
             NyayPath
           </button>
@@ -511,7 +549,16 @@ function App() {
         {menu && <div className="mobileNav">{nav}</div>}
       </header>
       <main id="main" className="wrap" tabIndex={-1}>
-        {section === "reader" ? (
+        {section === "home" ? (
+          <Landing
+            t={t}
+            read={() => go("reader")}
+            bridge={() => {
+              setLive(true);
+              go("brief");
+            }}
+          />
+        ) : section === "reader" ? (
           !state ? (
             <Intake
               t={t}
@@ -548,9 +595,14 @@ function App() {
                 <>
                   <Report {...{ state, updates, t, lang }} />
                   {(handoffSample === 0 || handoffSample === 1) && (
-                    <button className="btn main" onClick={openHandoff}>
-                      {t("bridgeOpen")}
-                    </button>
+                    <div className="flex">
+                      <button className="btn main" onClick={openHandoff}>
+                        {t("bridgeOpen")}
+                      </button>
+                      <button className="btn" lang="en" onClick={openLive}>
+                        Open as a live matter (AWS)
+                      </button>
+                    </div>
                   )}
                 </>
               ) : (
@@ -569,6 +621,9 @@ function App() {
             pick={setMatter}
             history={bridge[matter] ?? []}
             samplePacket={packets[matter]}
+            live={live}
+            setLive={setLive}
+            seed={seed}
             update={(role, event) =>
               setBridge((current) => {
                 const history = current[matter] ?? [];
@@ -590,6 +645,7 @@ function App() {
           />
         )}
       </main>
+      <Toaster position="bottom-center" toastOptions={{ className: "lb-toast" }} />
       <footer className="wrap">
         <span>
           <ShieldCheck />

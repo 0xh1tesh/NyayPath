@@ -57,6 +57,29 @@ The client checks AWS only for a confirmed, unchanged built-in example with no a
 
 Bedrock, Textract, Polly, Transcribe, user accounts, real lawyer records, external notifications and live legal updates are outside this release. Briefcase and rule changes are simulations. No paid model authorization is required. Personal-document conclusions and computed deadlines stay disabled pending independent review.
 
+## NyayPath Bridge (live workspace)
+
+The same stack deploys the Bridge from `NyayPath_Bridge_System_Design_Architecture.md`:
+
+- **Cognito user pool**: email sign-in. The `lawyer` group is assigned only by an administrator.
+- **Bridge HTTP API**: a Cognito JWT authorizer in front of one Lambda (`infra/bridge/`).
+- **Single-table DynamoDB** with point-in-time recovery.
+- **Private, versioned S3 bucket** with presigned PUT and GET URLs.
+- **S3-triggered validator**: checks magic bytes and size, and computes SHA-256.
+- **Daily reminder job**.
+
+The website reads `bridge.url` and `bridge.clientId` from `nyaypath.json`, which the deploy writes.
+
+To create the fictional demo accounts, run `node scripts/bridge-seed.mjs`. It creates Ravi Kumar, Adv. Priya Sharma (lawyer) and User B on `@nyaypath.test`, then prints their passwords once. Running it again resets the passwords.
+
+Deliberate differences from the design doc, for the hackathon:
+
+- HTTP API with polling instead of AppSync subscriptions (the doc's degradation path).
+- No antivirus engine. Files are checked only by type, size and hash.
+- MFA is off, and sign-in uses USER_PASSWORD_AUTH.
+- Cognito's default email sender is used, which has a low daily limit.
+- The live workspace UI is English only.
+
 ## Verify, recover and remove
 
 The automatic smoke test checks homepage identity, security headers, API configuration, script and WebAssembly content types, CORS and all three sample outcomes. To repeat it against the current release, run the following. Each successful pass uses three quota slots and writes synthetic traces.
