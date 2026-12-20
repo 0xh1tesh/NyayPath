@@ -1371,46 +1371,274 @@ html:not(:lang(en)) .btn {
   color: var(--blue);
   margin-top: 2px;
 }
-.ld-lanes {
+.ld-arch {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-  margin-top: 24px;
+  grid-template-columns: minmax(250px, 0.8fr) 120px minmax(0, 2.2fr);
+  align-items: stretch;
+  margin-top: 28px;
 }
-.ld-lane {
-  border: 1px solid var(--line);
+.ld-zone {
+  border-radius: 12px;
+  padding: 20px;
+}
+.ld-zone > h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.ld-zone > h3 svg {
+  width: 18px;
+  height: 18px;
+}
+.ld-device {
+  border: 2px dashed #9fb0c3;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+}
+.ld-aws {
+  border: 1px solid #c9d3de;
+  background: linear-gradient(180deg, #eef3f8, #f6f8fb);
+  display: grid;
+  gap: 14px;
+}
+.ld-aws > h3 {
+  margin-bottom: 0;
+}
+.ld-flow,
+.ld-stores,
+.ld-jobs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ld-node {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid #c4cfdb;
+  border-left: 4px solid var(--kind);
   border-radius: 8px;
   background: #fff;
-  padding: 18px;
+  padding: 10px 12px;
+  box-shadow: 0 1px 2px #142f5112;
 }
-.ld-lane h3 {
-  font-size: 0.9rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--accent);
+.ld-node > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  color: var(--kind);
 }
-.ld-lane ol {
-  list-style: none;
-  padding: 0;
-  margin: 12px 0 0;
+.ld-node span {
   display: grid;
-  gap: 22px;
+  gap: 2px;
+  min-width: 0;
 }
-.ld-lane li {
+.ld-node strong {
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+.ld-node small {
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.ld-edge { --kind: #7a4fb5; }
+.ld-compute { --kind: #c0562b; }
+.ld-data { --kind: #2b6cb0; }
+.ld-auth { --kind: #2f7d4f; }
+/* Device: a vertical pipeline. */
+.ld-device .ld-flow {
+  display: grid;
+  gap: 18px;
+}
+.ld-device .ld-node + .ld-node {
   position: relative;
-  border: 1px solid #b9c6d4;
-  border-radius: 6px;
-  padding: 8px 12px;
-  font-size: 0.92rem;
-  background: var(--paper);
 }
-.ld-lane li + li::before {
+.ld-device .ld-node + .ld-node::before {
   content: "";
   position: absolute;
-  left: 50%;
-  top: -22px;
-  height: 22px;
-  border-left: 2px dotted var(--muted);
+  left: 22px;
+  top: -19px;
+  height: 18px;
+  border-left: 2px solid #9fb0c3;
+}
+.ld-never {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: auto 0 0;
+  padding-top: 16px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #2f7d4f;
+}
+.ld-never svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+/* What crosses the boundary: two labelled arrows. */
+.ld-links {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 48px;
+  padding: 0 8px;
+}
+.ld-link {
+  position: relative;
+  display: block;
+  padding-bottom: 8px;
+  font-size: 0.76rem;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--muted);
+}
+.ld-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 8px;
+  bottom: 0;
+  border-top: 2px dashed var(--accent);
+}
+.ld-link::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -5px;
+  border: 6px solid transparent;
+  border-left: 9px solid var(--accent);
+  border-right: 0;
+}
+.ld-host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #c4cfdb;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.ld-host svg {
+  width: 18px;
+  height: 18px;
+  color: #7a4fb5;
+}
+.ld-host strong {
+  color: var(--ink);
+}
+.ld-lane h4 {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+/* AWS lanes: left-to-right flows with arrows between steps. */
+.ld-aws .ld-flow {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+.ld-aws .ld-flow .ld-node + .ld-node {
+  position: relative;
+}
+.ld-aws .ld-flow .ld-node + .ld-node::before {
+  content: "→";
+  position: absolute;
+  left: -19px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+.ld-bridge {
+  display: grid;
+  grid-template-columns: 3fr minmax(0, 1.15fr);
+  gap: 22px;
+  align-items: stretch;
+}
+.ld-bridge .ld-flow .ld-node {
+  height: 100%;
+  box-sizing: border-box;
+}
+.ld-stores {
+  position: relative;
+  display: grid;
+  gap: 8px;
+}
+.ld-stores::before {
+  content: "→";
+  position: absolute;
+  left: -19px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+.ld-jobs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+@media (max-width: 1060px) {
+  .ld-arch {
+    grid-template-columns: 1fr;
+  }
+  .ld-links {
+    flex-direction: row;
+    justify-content: center;
+    gap: 24px;
+    padding: 14px 0;
+  }
+  .ld-link {
+    padding: 0 0 0 0;
+    width: 9rem;
+  }
+  .ld-link::after {
+    left: 50%;
+    right: auto;
+    top: 100%;
+    bottom: auto;
+    height: 18px;
+    border-top: 0;
+    border-left: 2px dashed var(--accent);
+  }
+  .ld-link::before {
+    display: none;
+  }
+  .ld-links {
+    padding-bottom: 28px;
+  }
+}
+@media (max-width: 760px) {
+  .ld-aws .ld-flow,
+  .ld-bridge,
+  .ld-jobs {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .ld-aws .ld-flow .ld-node + .ld-node::before,
+  .ld-stores::before {
+    display: none;
+  }
+  .ld-zone {
+    padding: 14px;
+  }
 }
 .ld-final {
   margin-top: clamp(48px, 7vw, 96px);
@@ -1447,9 +1675,6 @@ html:not(:lang(en)) .btn {
   .ld-paper {
     width: min(320px, 86%);
     margin-bottom: 24px;
-  }
-  .ld-lanes {
-    grid-template-columns: 1fr;
   }
 }
 @media (max-width: 420px) {
@@ -1531,4 +1756,8 @@ html:not(:lang(en)) .btn {
   content: "";
   flex: 1;
   border-top: 1px solid var(--line);
+}
+.ld-aws > h3 span {
+  text-transform: none;
+  letter-spacing: 0.02em;
 }

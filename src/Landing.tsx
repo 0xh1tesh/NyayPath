@@ -3,7 +3,21 @@
 // every element is already in its final, readable state.
 import { useEffect, useRef } from "react";
 import {
+  AlarmClock,
   ArrowRight,
+  Cloud,
+  Cpu,
+  Database,
+  FileCheck2,
+  Globe,
+  HardDrive,
+  KeyRound,
+  Mic,
+  Scale,
+  ScanText,
+  Smartphone,
+  Waypoints,
+  Workflow,
   BookOpenText,
   FileSearch,
   Handshake,
@@ -27,12 +41,53 @@ const trust = [
   { icon: ShieldCheck, text: "l_t3" },
   { icon: MapPin, text: "l_t4" },
 ];
-// Service names stay in English in every language.
-const lanes: { label: string; nodes: string[] }[] = [
-  { label: "l_laneDevice", nodes: ["PDF.js + Tesseract OCR", "Whisper (speech)", "Rules engine"] },
-  { label: "l_laneSample", nodes: ["API Gateway (HTTP)", "Step Functions Express", "DynamoDB"] },
-  { label: "l_laneBridge", nodes: ["Cognito", "API Gateway + Lambda", "DynamoDB · S3 · EventBridge"] },
+// Service names stay in English in every language; their roles are translated.
+type Node = { icon: typeof Cloud; name: string; role: string; kind: "edge" | "compute" | "data" | "auth" };
+const device: Node[] = [
+  { icon: ScanText, name: "PDF.js + Tesseract", role: "a_ocr", kind: "compute" },
+  { icon: Mic, name: "Whisper (WebAssembly)", role: "a_voice", kind: "compute" },
+  { icon: Scale, name: "Rules engine", role: "a_rules", kind: "compute" },
 ];
+const sample: Node[] = [
+  { icon: Waypoints, name: "API Gateway", role: "a_api", kind: "edge" },
+  { icon: Cpu, name: "Lambda", role: "a_quota", kind: "compute" },
+  { icon: Workflow, name: "Step Functions", role: "a_sfn", kind: "compute" },
+  { icon: Database, name: "DynamoDB", role: "a_trace", kind: "data" },
+];
+const bridgeFlow: Node[] = [
+  { icon: KeyRound, name: "Cognito", role: "a_auth", kind: "auth" },
+  { icon: Waypoints, name: "API Gateway + JWT", role: "a_jwt", kind: "edge" },
+  { icon: Cpu, name: "Lambda", role: "a_fn", kind: "compute" },
+];
+const bridgeData: Node[] = [
+  { icon: Database, name: "DynamoDB", role: "a_db", kind: "data" },
+  { icon: HardDrive, name: "S3", role: "a_s3", kind: "data" },
+];
+const jobs: Node[] = [
+  { icon: FileCheck2, name: "S3 → Lambda", role: "a_scan", kind: "compute" },
+  { icon: AlarmClock, name: "EventBridge → Lambda", role: "a_remind", kind: "compute" },
+];
+function ArchNode({ n, t }: { n: Node; t: T }) {
+  const Icon = n.icon;
+  return (
+    <li className={`ld-node ld-${n.kind}`}>
+      <Icon aria-hidden="true" />
+      <span>
+        <strong lang="en">{n.name}</strong>
+        <small>{t(n.role)}</small>
+      </span>
+    </li>
+  );
+}
+function Flow({ nodes, t, label }: { nodes: Node[]; t: T; label: string }) {
+  return (
+    <ol className="ld-flow" aria-label={label}>
+      {nodes.map((n) => (
+        <ArchNode key={n.name + n.role} n={n} t={t} />
+      ))}
+    </ol>
+  );
+}
 
 export function Landing({
   t,
@@ -69,7 +124,7 @@ export function Landing({
               scrollTrigger: { trigger: ".ld-steps", start: "top 70%", end: "bottom 60%", scrub: true },
             },
           );
-          ScrollTrigger.batch(".ld-step, .ld-trust li, .ld-lane", {
+          ScrollTrigger.batch(".ld-step, .ld-trust li, .ld-zone, .ld-node, .ld-link", {
             start: "top 88%",
             once: true,
             onEnter: (items) =>
@@ -161,18 +216,57 @@ export function Landing({
 
       <section className="ld-section" aria-labelledby="ld-arch">
         <h2 id="ld-arch">{t("l_arch")}</h2>
-        <p className="ld-lead">{t("l_archText")}</p>
-        <div className="ld-lanes">
-          {lanes.map((lane) => (
-            <div key={lane.label} className="ld-lane">
-              <h3>{t(lane.label)}</h3>
-              <ol lang="en">
-                {lane.nodes.map((n) => (
-                  <li key={n}>{n}</li>
-                ))}
-              </ol>
+        <p className="ld-lead">{t("a_lead")}</p>
+        <div className="ld-arch">
+          <div className="ld-zone ld-device">
+            <h3>
+              <Smartphone aria-hidden="true" />
+              {t("l_laneDevice")}
+            </h3>
+            <Flow nodes={device} t={t} label={t("l_laneDevice")} />
+            <p className="ld-never">
+              <Lock aria-hidden="true" />
+              {t("a_never")}
+            </p>
+          </div>
+          <div className="ld-links" aria-hidden="true">
+            <span className="ld-link">{t("a_cSample")}</span>
+            <span className="ld-link">{t("a_cFacts")}</span>
+          </div>
+          <div className="ld-zone ld-aws">
+            <h3>
+              <Cloud aria-hidden="true" />
+              <span lang="en">AWS · Mumbai (ap-south-1)</span>
+            </h3>
+            <p className="ld-host">
+              <Globe aria-hidden="true" />
+              <strong lang="en">Amplify Hosting</strong>
+              <span>{t("a_host")}</span>
+            </p>
+            <div className="ld-lane">
+              <h4>{t("l_laneSample")}</h4>
+              <Flow nodes={sample} t={t} label={t("l_laneSample")} />
             </div>
-          ))}
+            <div className="ld-lane">
+              <h4>{t("l_laneBridge")}</h4>
+              <div className="ld-bridge">
+                <Flow nodes={bridgeFlow} t={t} label={t("l_laneBridge")} />
+                <ul className="ld-stores">
+                  {bridgeData.map((n) => (
+                    <ArchNode key={n.name} n={n} t={t} />
+                  ))}
+                </ul>
+              </div>
+            </div>
+            <div className="ld-lane">
+              <h4>{t("a_jobs")}</h4>
+              <ul className="ld-jobs">
+                {jobs.map((n) => (
+                  <ArchNode key={n.name} n={n} t={t} />
+                ))}
+              </ul>
+            </div>
+          </div>
         </div>
       </section>
 
