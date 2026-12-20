@@ -13,7 +13,7 @@ The prototype was developed for the AWS Winter Hacks event in December 2026. The
 ## What the demo does
 
 - Reads PDF and image documents in the browser with OCR.
-- Accepts typed or dictated text, with English, Hindi, Telugu and Tamil interface options.
+- Accepts typed or dictated text, with interface options in English, Hindi, Telugu, Tamil, Marathi, Kannada, Bengali and Malayalam. The non-English text is machine-drafted and has not yet been reviewed by native speakers.
 - Lets users compare and correct extracted details beside the original notice.
 - Demonstrates source-based rule explanations and a simulated law update using clearly fictional scenarios.
 - Shows a fictional client and lawyer handoff with an invitation, evidence request, shared finding, and draft approval.
@@ -37,7 +37,7 @@ Open http://127.0.0.1:5173. Camera and microphone access work on localhost or HT
 
 ## Try the examples
 
-1. Choose English, Hindi, Telugu or Tamil.
+1. Choose one of the eight interface languages.
 2. Select a built-in fictional notice, or upload an example notice.
 3. Compare each extracted value with the source and correct errors.
 4. Mark a fictional built-in sample and confirm its details to view the illustrative rules.
