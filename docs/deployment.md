@@ -68,7 +68,7 @@ The same stack deploys the Bridge from `NyayPath_Bridge_System_Design_Architectu
 - **S3-triggered validator**: checks magic bytes and size, and computes SHA-256.
 - **Daily reminder job**.
 
-The website reads `bridge.url` and `bridge.clientId` from `nyaypath.json`, which the deploy writes.
+The website reads `bridge.url`, `bridge.clientId` and `bridge.userPoolId` from `nyaypath.json`, which the deploy writes.
 
 To create the fictional demo accounts, run `node scripts/bridge-seed.mjs`. It creates Ravi Kumar, Adv. Priya Sharma (lawyer) and User B on `@nyaypath.test`, then prints their passwords once. Running it again resets the passwords.
 
@@ -76,9 +76,10 @@ Deliberate differences from the design doc, for the hackathon:
 
 - HTTP API with polling instead of AppSync subscriptions (the doc's degradation path).
 - No antivirus engine. Files are checked only by type, size and hash.
-- MFA is off, and sign-in uses USER_PASSWORD_AUTH.
-- Cognito's default email sender is used, which has a low daily limit.
-- The live workspace UI is English only.
+- Sign-in uses SRP (USER_SRP_AUTH), so the password never leaves the browser. Password auth is disabled on the app client.
+- Two-step verification (TOTP authenticator app) is optional and set up by each user under Security. It is recommended but not enforced for lawyer accounts, because Cognito access tokens carry no MFA claim the API could check.
+- Cognito's default email sender is used, which has a low daily limit. Moving to SES needs a verified domain and production access, which takes about a day.
+- The live workspace UI is translated into all eight languages, but the translations are unreviewed. Messages, notes and document names that people type are shown as written.
 
 ## Verify, recover and remove
 
