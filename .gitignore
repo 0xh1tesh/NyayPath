@@ -33,3 +33,19 @@ Thumbs.db
 /infra/generated/
 /infra/api-build/
 /release/
+
+# AWS local credentials and secrets
+.aws-sam/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+
+# SSH and certificate private material
+id_rsa
+id_ed25519
+*.crt
+*.pfx
+
+# Local AWS CLI outputs
+aws-output.json
