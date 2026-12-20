@@ -1,3 +1,4 @@
+import { request as httpsRequest } from "node:https";
 import { execFileSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import assert from "node:assert/strict";
@@ -54,7 +55,7 @@ const operations = {
     });
   },
   request: (url, options) =>
-    fetch(url, {
+    options?.method === "PUT" ? put(url, options.body) : fetch(url, {
       ...options,
       redirect: "error",
       signal: AbortSignal.timeout(options?.method === "PUT" ? 600000 : 20000),
@@ -64,6 +65,24 @@ const operations = {
     }),
   sleep,
 };
+// Large uploads over slow links outlast fetch's 5-minute header timeout,
+// so the site ZIP goes through node:https with only an overall deadline.
+function put(url, body) {
+  return new Promise((resolve, reject) => {
+    const req = httpsRequest(url, { method: "PUT", headers: { "content-length": body.length } }, (res) => {
+      const chunks = [];
+      res.on("data", (c) => chunks.push(c));
+      res.on("end", () => {
+        const text = Buffer.concat(chunks).toString();
+        resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, text: async () => text });
+      });
+    });
+    req.setTimeout(30 * 60 * 1000, () => req.destroy(Error("upload timed out")));
+    req.on("error", (e) => reject(Error(`PUT ${new URL(url).host} failed: ${e.code ?? e.message}`)));
+    req.end(body);
+  });
+}
+
 export function options(args) {
   const { values } = parseArgs({
     args,
@@ -120,6 +139,7 @@ function inspect(io, bridge = true) {
         out.BridgeUrl,
       ) &&
         /^[a-z0-9]{20,30}$/.test(out.BridgeClientId) &&
+        /^ap-south-1_[A-Za-z0-9]{6,12}$/.test(out.BridgeUserPool) &&
         out.BridgeUrl !== out.ApiUrl),
     "Unexpected Bridge endpoint",
   );
@@ -130,6 +150,7 @@ export const siteConfig = (out) => ({
   bridge: {
     url: out.BridgeUrl,
     clientId: out.BridgeClientId,
+    userPoolId: out.BridgeUserPool,
     region: "ap-south-1",
   },
 });
@@ -148,7 +169,17 @@ async function publish(io, out, release) {
       url.hostname.endsWith(".amazonaws.com"),
     "Invalid upload destination",
   );
-  const uploaded = await io.request(zipUploadUrl, { method: "PUT", body });
+  // The presigned URL accepts repeated PUTs, so a stalled upload is retried.
+  let uploaded;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      uploaded = await io.request(zipUploadUrl, { method: "PUT", body });
+      if (uploaded.ok || attempt === 3 || uploaded.status < 400 || (uploaded.status !== 400 && uploaded.status < 500)) break;
+    } catch (e) {
+      if (attempt === 3) throw e;
+    }
+    console.log(`Upload attempt ${attempt} failed; retrying.`);
+  }
   if (!uploaded.ok) {
     const detail = String(await uploaded.text?.().catch(() => "")).match(/<Code>([^<]+)<\/Code>/)?.[1];
     throw Error("Upload failed with status " + uploaded.status + (detail ? " (" + detail + ")" : ""));

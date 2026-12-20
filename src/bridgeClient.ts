@@ -1,7 +1,9 @@
 // Browser client for the live Bridge: Cognito sign-in over its JSON API and an
-// authenticated fetch wrapper. ID tokens stay in memory; only the refresh token
-// is kept in this tab's sessionStorage.
-export type BridgeConfig = { url: string; clientId: string; region: string };
+// authenticated fetch wrapper. Sign-in uses SRP, so the password is never sent.
+// ID and access tokens stay in memory; only the refresh token is kept in this
+// tab's sessionStorage.
+import { Srp } from "./srp";
+export type BridgeConfig = { url: string; clientId: string; region: string; userPoolId: string };
 export class BridgeError extends Error {
   constructor(
     public status: number,
@@ -19,6 +21,7 @@ export async function loadBridgeConfig(): Promise<BridgeConfig | null> {
       bridge &&
       /^https:\/\/[a-z0-9]+\.execute-api\.ap-south-1\.amazonaws\.com$/.test(bridge.url) &&
       /^[a-z0-9]{20,30}$/.test(bridge.clientId) &&
+      /^ap-south-1_[A-Za-z0-9]{6,12}$/.test(bridge.userPoolId) &&
       bridge.region === "ap-south-1"
     )
       return bridge;
@@ -34,12 +37,14 @@ const KEY = "bridge-refresh";
 
 export class BridgeSession {
   private idToken = "";
+  private accessToken = "";
+  private pending: { session: string; username: string } | null = null;
   claims: Claims | null = null;
   constructor(public config: BridgeConfig) {}
   get lawyer() {
     return !!this.claims?.["cognito:groups"]?.includes("lawyer");
   }
-  private async cognito(target: string, body: Record<string, unknown>) {
+  private async cognito(target: string, body: Record<string, unknown>, client = true) {
     const res = await fetch(`https://cognito-idp.${this.config.region}.amazonaws.com/`, {
       method: "POST",
       credentials: "omit",
@@ -47,15 +52,16 @@ export class BridgeSession {
         "content-type": "application/x-amz-json-1.1",
         "x-amz-target": "AWSCognitoIdentityProviderService." + target,
       },
-      body: JSON.stringify({ ClientId: this.config.clientId, ...body }),
+      body: JSON.stringify(client ? { ClientId: this.config.clientId, ...body } : body),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok)
       throw new BridgeError(res.status, String(data.__type ?? "cognito_error").split("#").pop()!, data.message ?? "Sign-in service error");
     return data;
   }
-  private accept(result: { IdToken: string; RefreshToken?: string }) {
+  private accept(result: { IdToken: string; AccessToken: string; RefreshToken?: string }) {
     this.idToken = result.IdToken;
+    this.accessToken = result.AccessToken;
     this.claims = decode(result.IdToken);
     if (result.RefreshToken) sessionStorage.setItem(KEY, result.RefreshToken);
   }
@@ -75,14 +81,67 @@ export class BridgeSession {
   resend(email: string) {
     return this.cognito("ResendConfirmationCode", { Username: email });
   }
-  async signIn(email: string, password: string) {
-    const out = await this.cognito("InitiateAuth", {
-      AuthFlow: "USER_PASSWORD_AUTH",
-      AuthParameters: { USERNAME: email, PASSWORD: password },
+  // Returns "mfa" when an authenticator code is needed to finish signing in.
+  async signIn(email: string, password: string): Promise<"done" | "mfa"> {
+    const srp = new Srp(this.config.userPoolId);
+    const start = await this.cognito("InitiateAuth", {
+      AuthFlow: "USER_SRP_AUTH",
+      AuthParameters: { USERNAME: email, SRP_A: srp.srpA },
     });
-    if (!out.AuthenticationResult)
-      throw new BridgeError(400, out.ChallengeName ?? "challenge", "This account needs a step this demo does not support. Ask the organiser to reset it.");
-    this.accept(out.AuthenticationResult);
+    if (start.ChallengeName !== "PASSWORD_VERIFIER") return this.finish(start, email);
+    const username = start.ChallengeParameters.USER_ID_FOR_SRP;
+    const out = await this.cognito("RespondToAuthChallenge", {
+      ChallengeName: "PASSWORD_VERIFIER",
+      ChallengeResponses: await srp.verify(start.ChallengeParameters, password),
+      ...(start.Session ? { Session: start.Session } : {}),
+    });
+    return this.finish(out, username);
+  }
+  async answerMfa(code: string) {
+    if (!this.pending) throw new BridgeError(400, "signed_out", "Start signing in again.");
+    const out = await this.cognito("RespondToAuthChallenge", {
+      ChallengeName: "SOFTWARE_TOKEN_MFA",
+      Session: this.pending.session,
+      ChallengeResponses: { USERNAME: this.pending.username, SOFTWARE_TOKEN_MFA_CODE: code },
+    });
+    return this.finish(out, this.pending.username);
+  }
+  // Cognito does not repeat the user ID in the MFA challenge, so it is carried here.
+  private finish(out: { AuthenticationResult?: any; ChallengeName?: string; Session?: string }, username: string) {
+    if (out.AuthenticationResult) {
+      this.pending = null;
+      this.accept(out.AuthenticationResult);
+      return "done" as const;
+    }
+    if (out.ChallengeName === "SOFTWARE_TOKEN_MFA" && out.Session) {
+      this.pending = { session: out.Session, username };
+      return "mfa" as const;
+    }
+    throw new BridgeError(400, out.ChallengeName ?? "challenge", "This account needs a step this demo does not support. Ask the organiser to reset it.");
+  }
+  // Authenticator-app (TOTP) two-step verification.
+  async mfaEnabled() {
+    const out = await this.cognito("GetUser", { AccessToken: await this.access() }, false);
+    return (out.UserMFASettingList ?? []).includes("SOFTWARE_TOKEN_MFA");
+  }
+  async startTotp() {
+    const out = await this.cognito("AssociateSoftwareToken", { AccessToken: await this.access() }, false);
+    const label = encodeURIComponent("NyayPath Bridge:" + (this.claims?.email ?? ""));
+    return { secret: out.SecretCode as string, uri: `otpauth://totp/${label}?secret=${out.SecretCode}&issuer=NyayPath%20Bridge` };
+  }
+  async confirmTotp(code: string) {
+    const AccessToken = await this.access();
+    const out = await this.cognito("VerifySoftwareToken", { AccessToken, UserCode: code, FriendlyDeviceName: "Authenticator" }, false);
+    if (out.Status !== "SUCCESS") throw new BridgeError(400, "mfa_invalid", "That code did not match. Try the next one.");
+    await this.cognito("SetUserMFAPreference", { AccessToken, SoftwareTokenMfaSettings: { Enabled: true, PreferredMfa: true } }, false);
+  }
+  async disableTotp() {
+    await this.cognito("SetUserMFAPreference", { AccessToken: await this.access(), SoftwareTokenMfaSettings: { Enabled: false, PreferredMfa: false } }, false);
+  }
+  private async access() {
+    if (!this.claims || this.claims.exp * 1000 < Date.now() + 60000)
+      if (!(await this.resume())) throw new BridgeError(401, "signed_out", "Please sign in again.");
+    return this.accessToken;
   }
   async resume() {
     const refresh = sessionStorage.getItem(KEY);
@@ -103,6 +162,7 @@ export class BridgeSession {
     const refresh = sessionStorage.getItem(KEY);
     sessionStorage.removeItem(KEY);
     this.idToken = "";
+    this.accessToken = "";
     this.claims = null;
     if (refresh) await this.cognito("RevokeToken", { Token: refresh }).catch(() => {});
   }

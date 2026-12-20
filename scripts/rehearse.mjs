@@ -23,10 +23,16 @@ const output = {
   ApiUrl: api,
   BridgeUrl: bridgeUrl,
   BridgeClientId: "abcdefghijklmnopqrstuvwxyz",
+  BridgeUserPool: "ap-south-1_AbCdEf123",
 };
 const config = {
   api,
-  bridge: { url: bridgeUrl, clientId: output.BridgeClientId, region: "ap-south-1" },
+  bridge: {
+    url: bridgeUrl,
+    clientId: output.BridgeClientId,
+    userPoolId: output.BridgeUserPool,
+    region: "ap-south-1",
+  },
 };
 let deployed = false,
   uploaded = false,

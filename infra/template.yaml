@@ -198,7 +198,9 @@ Resources:
       AccountRecoverySetting:
         RecoveryMechanisms:
           - { Name: verified_email, Priority: 1 }
-      MfaConfiguration: 'OFF'
+      # Authenticator-app codes; each person can turn them on in the Bridge.
+      MfaConfiguration: 'OPTIONAL'
+      EnabledMfas: [SOFTWARE_TOKEN_MFA]
       UserPoolTags: { Project: NyayPath }
   BridgeUsersClient:
     Type: AWS::Cognito::UserPoolClient
@@ -206,7 +208,8 @@ Resources:
       UserPoolId: !Ref BridgeUsers
       ClientName: bridge-web
       GenerateSecret: false
-      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      # SRP only: the password never leaves the browser.
+      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
       PreventUserExistenceErrors: ENABLED
       EnableTokenRevocation: true
       AccessTokenValidity: 60
