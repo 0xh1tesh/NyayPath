@@ -13,6 +13,12 @@ Parameters:
     MinValue: 1
     MaxValue: 20160
     Description: Invitation lifetime. Lower it in a test stack to exercise expiry.
+  GoogleClientId:
+    Type: String
+    Default: ''
+    Description: Google OAuth web client ID. Leave empty to deploy without Google sign-in.
+Conditions:
+  HasGoogle: !Not [!Equals [!Ref GoogleClientId, '']]
 Resources:
   WebApp:
     Type: AWS::Amplify::App
@@ -30,7 +36,7 @@ Resources:
               - key: X-Content-Type-Options
                 value: nosniff
               - key: Content-Security-Policy
-                value: "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' blob: data: https://*.execute-api.ap-south-1.amazonaws.com https://cognito-idp.ap-south-1.amazonaws.com https://${AWS::StackName}-docs-${AWS::AccountId}.s3.ap-south-1.amazonaws.com"
+                value: "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' blob: data: https://*.execute-api.ap-south-1.amazonaws.com https://cognito-idp.ap-south-1.amazonaws.com https://${AWS::StackName}.auth.${AWS::Region}.amazoncognito.com https://${AWS::StackName}-docs-${AWS::AccountId}.s3.ap-south-1.amazonaws.com"
       Tags:
         - { Key: Project, Value: NyayPath }
   WebBranch:
@@ -218,6 +224,35 @@ Resources:
       TokenValidityUnits: { AccessToken: minutes, IdToken: minutes, RefreshToken: hours }
       ReadAttributes: [email, email_verified, name]
       WriteAttributes: [email, name]
+      # OAuth 2.0 code flow with PKCE (public client, no secret) for Google sign-in.
+      AllowedOAuthFlowsUserPoolClient: !If [HasGoogle, true, !Ref AWS::NoValue]
+      AllowedOAuthFlows: !If [HasGoogle, [code], !Ref AWS::NoValue]
+      AllowedOAuthScopes: !If [HasGoogle, [openid, email, profile], !Ref AWS::NoValue]
+      CallbackURLs: !If [HasGoogle, [!Sub 'https://demo.${WebApp.DefaultDomain}/'], !Ref AWS::NoValue]
+      LogoutURLs: !If [HasGoogle, [!Sub 'https://demo.${WebApp.DefaultDomain}/'], !Ref AWS::NoValue]
+      SupportedIdentityProviders: !If [HasGoogle, [COGNITO, !Ref BridgeGoogle], [COGNITO]]
+  BridgeAuthDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Condition: HasGoogle
+    Properties:
+      UserPoolId: !Ref BridgeUsers
+      Domain: !Ref AWS::StackName
+  BridgeGoogle:
+    Type: AWS::Cognito::UserPoolIdentityProvider
+    Condition: HasGoogle
+    Properties:
+      UserPoolId: !Ref BridgeUsers
+      ProviderName: Google
+      ProviderType: Google
+      ProviderDetails:
+        client_id: !Ref GoogleClientId
+        # Read from Secrets Manager at deploy time; never a template parameter.
+        client_secret: !Sub '{{resolve:secretsmanager:${AWS::StackName}/google-oauth:SecretString:client_secret}}'
+        authorize_scopes: openid email profile
+      AttributeMapping:
+        email: email
+        email_verified: email_verified
+        name: name
   BridgeLawyerGroup:
     Type: AWS::Cognito::UserPoolGroup
     Properties:
@@ -449,5 +484,8 @@ Outputs:
     Value: !Ref BridgeUsers
   BridgeClientId:
     Value: !Ref BridgeUsersClient
+  BridgeAuthUrl:
+    Condition: HasGoogle
+    Value: !Sub 'https://${BridgeAuthDomain}.auth.${AWS::Region}.amazoncognito.com'
   ReleaseOwner:
     Value: nyaypath-winter-v1

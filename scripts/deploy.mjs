@@ -140,10 +140,21 @@ function inspect(io, bridge = true) {
       ) &&
         /^[a-z0-9]{20,30}$/.test(out.BridgeClientId) &&
         /^ap-south-1_[A-Za-z0-9]{6,12}$/.test(out.BridgeUserPool) &&
+        (out.BridgeAuthUrl === undefined ||
+          /^https:\/\/[a-z0-9-]+\.auth\.ap-south-1\.amazoncognito\.com$/.test(out.BridgeAuthUrl)) &&
         out.BridgeUrl !== out.ApiUrl),
     "Unexpected Bridge endpoint",
   );
   return out;
+}
+// Google sign-in is opt-in: set GOOGLE_CLIENT_ID (not secret) and store the
+// client secret in Secrets Manager as <stack>/google-oauth {"client_secret": ...}.
+// Without the variable, SAM keeps the stack's previous value.
+function googleArgs() {
+  const id = process.env.GOOGLE_CLIENT_ID;
+  if (!id) return [];
+  assert(/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(id), "GOOGLE_CLIENT_ID is not a Google web client ID");
+  return ["--parameter-overrides", `GoogleClientId=${id}`];
 }
 export const siteConfig = (out) => ({
   api: out.ApiUrl,
@@ -152,6 +163,7 @@ export const siteConfig = (out) => ({
     clientId: out.BridgeClientId,
     userPoolId: out.BridgeUserPool,
     region: "ap-south-1",
+    ...(out.BridgeAuthUrl ? { authDomain: out.BridgeAuthUrl } : {}),
   },
 });
 async function publish(io, out, release) {
@@ -314,6 +326,7 @@ export async function execute(
       "Project=NyayPath",
       "--no-confirm-changeset",
       "--no-fail-on-empty-changeset",
+      ...googleArgs(),
     ]);
     out = inspect(io);
     assert(out, "Stack outputs unavailable");

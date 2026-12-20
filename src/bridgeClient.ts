@@ -3,7 +3,8 @@
 // ID and access tokens stay in memory; only the refresh token is kept in this
 // tab's sessionStorage.
 import { Srp } from "./srp";
-export type BridgeConfig = { url: string; clientId: string; region: string; userPoolId: string };
+// authDomain is set only when Google sign-in is configured on the stack.
+export type BridgeConfig = { url: string; clientId: string; region: string; userPoolId: string; authDomain?: string };
 export class BridgeError extends Error {
   constructor(
     public status: number,
@@ -22,7 +23,8 @@ export async function loadBridgeConfig(): Promise<BridgeConfig | null> {
       /^https:\/\/[a-z0-9]+\.execute-api\.ap-south-1\.amazonaws\.com$/.test(bridge.url) &&
       /^[a-z0-9]{20,30}$/.test(bridge.clientId) &&
       /^ap-south-1_[A-Za-z0-9]{6,12}$/.test(bridge.userPoolId) &&
-      bridge.region === "ap-south-1"
+      bridge.region === "ap-south-1" &&
+      (bridge.authDomain === undefined || /^https:\/\/[a-z0-9-]+\.auth\.ap-south-1\.amazoncognito\.com$/.test(bridge.authDomain))
     )
       return bridge;
   } catch {
@@ -30,10 +32,21 @@ export async function loadBridgeConfig(): Promise<BridgeConfig | null> {
   }
   return null;
 }
-type Claims = { sub: string; email: string; name?: string; exp: number; "cognito:groups"?: string[] };
+type Claims = { sub: string; email: string; name?: string; exp: number; "cognito:groups"?: string[]; identities?: { providerName: string }[] };
 const decode = (token: string): Claims =>
   JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
 const KEY = "bridge-refresh";
+const OAUTH = "bridge-oauth";
+const b64url = (bytes: ArrayBuffer | Uint8Array) =>
+  btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const random = (n: number) => b64url(crypto.getRandomValues(new Uint8Array(n)));
+// The OAuth redirect comes back to the site root; Cognito matches it exactly.
+const redirectUri = () => location.origin + "/";
+/** True when this page load is the return leg of a Google sign-in. */
+export const oauthReturn = () => {
+  const q = new URLSearchParams(location.search);
+  return !!(q.get("state") && (q.get("code") || q.get("error")) && sessionStorage.getItem(OAUTH));
+};
 
 export class BridgeSession {
   private idToken = "";
@@ -41,6 +54,9 @@ export class BridgeSession {
   private pending: { session: string; username: string } | null = null;
   claims: Claims | null = null;
   constructor(public config: BridgeConfig) {}
+  get google() {
+    return !!this.claims?.identities?.some((i) => i.providerName === "Google");
+  }
   get lawyer() {
     return !!this.claims?.["cognito:groups"]?.includes("lawyer");
   }
@@ -64,6 +80,52 @@ export class BridgeSession {
     this.accessToken = result.AccessToken;
     this.claims = decode(result.IdToken);
     if (result.RefreshToken) sessionStorage.setItem(KEY, result.RefreshToken);
+  }
+  /** OAuth 2.0 authorization code flow with PKCE, through Cognito, to Google. */
+  async startGoogle() {
+    const domain = this.config.authDomain;
+    if (!domain) throw new BridgeError(400, "no_oauth", "Google sign-in is not configured.");
+    const verifier = random(48);
+    const state = random(16);
+    const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+    sessionStorage.setItem(OAUTH, JSON.stringify({ verifier, state }));
+    const url = new URL("/oauth2/authorize", domain);
+    url.search = new URLSearchParams({
+      identity_provider: "Google",
+      response_type: "code",
+      client_id: this.config.clientId,
+      redirect_uri: redirectUri(),
+      scope: "openid email profile",
+      state,
+      code_challenge: challenge,
+      code_challenge_method: "S256",
+    }).toString();
+    location.assign(url.toString());
+  }
+  /** Finishes the redirect: checks state, swaps the code for tokens, cleans the URL. */
+  async completeOAuth() {
+    const q = new URLSearchParams(location.search);
+    const saved = JSON.parse(sessionStorage.getItem(OAUTH) || "null") as { verifier: string; state: string } | null;
+    sessionStorage.removeItem(OAUTH);
+    history.replaceState(null, "", location.pathname);
+    if (q.get("error")) throw new BridgeError(400, "oauth_error", q.get("error_description") || "Google sign-in was cancelled.");
+    if (!saved || saved.state !== q.get("state") || !this.config.authDomain)
+      throw new BridgeError(400, "oauth_state", "Sign-in could not be verified. Please try again.");
+    const res = await fetch(new URL("/oauth2/token", this.config.authDomain), {
+      method: "POST",
+      credentials: "omit",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        client_id: this.config.clientId,
+        code: q.get("code")!,
+        redirect_uri: redirectUri(),
+        code_verifier: saved.verifier,
+      }),
+    });
+    const t = await res.json().catch(() => ({}));
+    if (!res.ok || !t.id_token) throw new BridgeError(res.status, "oauth_token", "Google sign-in failed. Please try again.");
+    this.accept({ IdToken: t.id_token, AccessToken: t.access_token, RefreshToken: t.refresh_token });
   }
   signUp(email: string, password: string, name: string) {
     return this.cognito("SignUp", {

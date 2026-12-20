@@ -1507,3 +1507,28 @@ html:not(:lang(en)) .btn {
   border: 1px solid var(--line);
   border-radius: 8px;
 }
+.lb-oauth {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+}
+.lb-google {
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  background: #fff;
+}
+.lb-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.lb-or::before,
+.lb-or::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--line);
+}

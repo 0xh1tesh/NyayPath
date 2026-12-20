@@ -403,9 +403,15 @@ function Intake({
     </>
   );
 }
+// Returning from Google sign-in: reopen the live Bridge. Mirrors oauthReturn() in bridgeClient.
+const oauthBack = () => new URLSearchParams(location.search).has("state") && !!sessionStorage.getItem("bridge-oauth");
+const savedLang = () => {
+  const n = Number(sessionStorage.getItem("nyaypath-lang"));
+  return Number.isInteger(n) && n > 0 && n < languages.length ? n : 0;
+};
 function App() {
-  const [lang, setLang] = useState(0),
-    [section, setSection] = useState<Section>("home"),
+  const [lang, setLang] = useState(savedLang),
+    [section, setSection] = useState<Section>(() => (oauthBack() ? "brief" : "home")),
     [state, setState] = useState<State | null>(null),
     [result, setResult] = useState(false),
     [aid, showAid] = useState(false),
@@ -413,7 +419,7 @@ function App() {
   const [matter, setMatter] = useState(0);
   const [bridge, setBridge] = useState<Record<number, BridgeEvents>>({});
   const [packets, setPackets] = useState<Record<number, string>>({});
-  const [live, setLive] = useState(false);
+  const [live, setLive] = useState(oauthBack);
   const [seed, setSeed] = useState<MatterSeed>();
   const [updates, setUpdates] = useState<Update>(() => {
     try {
@@ -477,6 +483,7 @@ function App() {
 
   useEffect(() => {
     document.documentElement.lang = locales[lang];
+    sessionStorage.setItem("nyaypath-lang", String(lang));
     silence();
   }, [lang]);
   useEffect(() => {

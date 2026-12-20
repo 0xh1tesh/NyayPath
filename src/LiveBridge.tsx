@@ -4,7 +4,7 @@ import { Component, useCallback, useEffect, useRef, useState, type FormEvent, ty
 import { toast } from "sonner";
 import { encode } from "uqr";
 import { L, istTime, setBridgeLang } from "./bridgeText";
-import { BridgeError, BridgeSession, loadBridgeConfig } from "./bridgeClient";
+import { BridgeError, BridgeSession, loadBridgeConfig, oauthReturn } from "./bridgeClient";
 
 export type MatterSeed = {
   title: string;
@@ -156,6 +156,13 @@ function Bridge({ seed }: { seed?: MatterSeed }) {
       if (!config) return setReady("off");
       const s = new BridgeSession(config);
       setSession(s);
+      if (oauthReturn())
+        try {
+          await s.completeOAuth();
+          return setReady("in");
+        } catch (e) {
+          toast.error(L((e as Error).message));
+        }
       setReady((await s.resume()) ? "in" : "out");
     });
   }, []);
@@ -197,6 +204,20 @@ function SignIn({ session, done }: { session: BridgeSession; done: () => void })
           </button>
         ))}
       </div>
+      {mode === "in" && session.config.authDomain && (
+        <div className="lb-oauth">
+          <button type="button" className="btn lb-google" onClick={() => session.startGoogle().catch((e) => toast.error(L((e as Error).message)))}>
+            <svg viewBox="0 0 48 48" aria-hidden="true" width="18" height="18">
+              <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z" />
+              <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z" />
+              <path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z" />
+              <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z" />
+            </svg>
+            {L("Continue with Google")}
+          </button>
+          <p className="lb-or"><span>{L("or use your email")}</span></p>
+        </div>
+      )}
       {mode === "in" && (
         <Form label="Sign in" submit={async (f) => { if ((await session.signIn(str(f, "email")!, String(f.get("password")))) === "mfa") setMfa(true); else done(); }}>
           <label>{L("Email")}<input name="email" type="email" autoComplete="username" required /></label>
@@ -335,7 +356,7 @@ function Home({ session, seed, signOut }: { session: BridgeSession; seed?: Matte
           {tasks.data?.length === 0 && <p>{L("Nothing assigned to you.")}</p>}
         </section>
       </div>
-      <Security session={session} />
+      {!session.google && <Security session={session} />}
     </div>
   );
 }
