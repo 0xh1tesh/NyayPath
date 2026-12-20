@@ -839,6 +839,48 @@ function Timeline(p: P) {
   );
 }
 
+// The code is a one-time secret: masked by default, revealed briefly on request,
+// copied without display, and dropped from memory when done or after two minutes.
+function InviteCode({ invite, done }: { invite: Any; done: () => void }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(done, 120000);
+    return () => clearTimeout(t);
+  }, [invite]);
+  useEffect(() => {
+    if (!shown) return;
+    const t = setTimeout(() => setShown(false), 15000);
+    return () => clearTimeout(t);
+  }, [shown]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(String(invite.code));
+      toast.success(L("Code copied. Share it only with the person you invited."));
+    } catch {
+      toast.error(L("Copy failed. Use Show and share it directly."));
+    }
+  };
+  return (
+    <div className="lb-invite" role="status">
+      <p>
+        {L("Invitation code")}{" "}
+        <code className="lb-code" aria-label={shown ? undefined : L("Hidden code")}>{shown ? String(invite.code) : "•••• •••• ••••"}</code>{" "}
+        <small>{L("expires {time}", { time: when(invite.expiresAt) })}</small>
+      </p>
+      <div className="flex">
+        <button type="button" className="btn" onClick={copy}>{L("Copy code")}</button>
+        <button type="button" className="btn" aria-pressed={shown} onClick={() => setShown(!shown)}>{shown ? L("Hide") : L("Show")}</button>
+        <button type="button" className="btn" onClick={done}>{L("Done")}</button>
+      </div>
+      <p className={invite.inviteeEmail ? "note" : "note lb-warn"}>
+        {invite.inviteeEmail
+          ? L("Only {email} can use this code. It is shown here once and is not stored in readable form.", { email: String(invite.inviteeEmail) })
+          : L("Anyone who has this code can join this matter until it expires. Prefer adding their email, and share the code privately.")}
+      </p>
+    </div>
+  );
+}
+
 function People(p: P & { all: Any[] }) {
   const invites = useData<Any[]>(() => (p.can("member.invite") ? p.session.call("GET", path(p, "/invitations")) : Promise.resolve([])), [p.matterId], 10000);
   const [code, setCode] = useState<Any | null>(null);
@@ -862,7 +904,7 @@ function People(p: P & { all: Any[] }) {
             <label>{L("Their email (optional, restricts the invitation to that account)")}<input name="email" type="email" /></label>
             {p.lawyer && <label>{L("Join as")}<select name="role"><option value="CLIENT">{L("Client")}</option><option value="LAWYER">{L("Lawyer")}</option></select></label>}
           </Form>
-          {code && <p className="note" role="status">{L("Invitation code")} <strong className="lb-code">{code.code}</strong> · expires {when(code.expiresAt)}. Share it directly; it is shown only once.</p>}
+          {code && <InviteCode invite={code} done={() => setCode(null)} />}
           <h3>{L("Invitations")}</h3>
           <ul className="lb-list">
             {(invites.data ?? []).map((i) => (

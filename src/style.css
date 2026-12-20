@@ -1761,3 +1761,23 @@ html:not(:lang(en)) .btn {
   text-transform: none;
   letter-spacing: 0.02em;
 }
+.lb-invite {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  display: grid;
+  gap: 10px;
+}
+.lb-invite p {
+  margin: 0;
+}
+.lb-invite .flex {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lb-warn {
+  color: #8a3c14;
+  font-weight: 700;
+}
