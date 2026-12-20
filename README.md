@@ -16,6 +16,7 @@ The prototype was developed for the AWS Winter Hacks event in December 2026. The
 - Accepts typed or dictated text, with English, Hindi, Telugu and Tamil interface options.
 - Lets users compare and correct extracted details beside the original notice.
 - Demonstrates source-based rule explanations and a simulated law update using clearly fictional scenarios.
+- Shows a fictional client and lawyer handoff with an invitation, evidence request, shared finding, and draft approval.
 - Runs OCR, speech recognition, and playback locally in the browser.
 - Includes an AWS deployment package for Amplify, API Gateway, Lambda, Step Functions and DynamoDB. Its cloud API checks built-in example IDs only.
 
@@ -42,6 +43,8 @@ Open http://127.0.0.1:5173. Camera and microphone access work on localhost or HT
 
 The parser can miss handwriting, unfamiliar dates and complex layouts. Voice recognition may mistranscribe important words or digits. Verify all values against the notice.
 
+To try the Bridge, confirm the heater refund sample and choose **Preview lawyer handoff**. Switch between the client and lawyer views in Briefcase. The demo uses fictional data and resets when the page reloads.
+
 ## AWS deployment
 
 Build and rehearse the release locally with Node.js 24, AWS CLI v2 and AWS SAM CLI:
@@ -59,6 +62,7 @@ These commands test and package the website, infrastructure and three Lambda fun
 - [AWS infrastructure](infra/template.yaml)
 - [Deployment and cleanup instructions](docs/deployment.md)
 - [Hackathon build plan](docs/build-plan.md)
+- [Hackathon writeup and recording plan](docs/winter-hacks-submission.md)
 - [Design system](design-system/nyaypath/MASTER.md)
 - [Fictional sample notice for upload](output/pdf/NyayPath-Fictional-Cheque-Notice.pdf)
 

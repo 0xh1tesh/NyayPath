@@ -1,3 +1,5 @@
+import { advanceBridge, type BridgeEvents } from "./bridge";
+import { unchangedSample } from "./sample";
 import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -402,6 +404,9 @@ function App() {
     [result, setResult] = useState(false),
     [aid, showAid] = useState(false),
     [menu, setMenu] = useState(false);
+  const [matter, setMatter] = useState(0);
+  const [bridge, setBridge] = useState<Record<number, BridgeEvents>>({});
+  const [packets, setPackets] = useState<Record<number, string>>({});
   const [updates, setUpdates] = useState<Update>(() => {
     try {
       return JSON.parse(sessionStorage.getItem("demo-updates") || "{}");
@@ -410,6 +415,25 @@ function App() {
     }
   });
   const t = translate(lang);
+  const handoffSample =
+    state && result ? unchangedSample(state, updates) : null;
+  function openHandoff() {
+    if (!state || (handoffSample !== 0 && handoffSample !== 1)) return;
+    const { amount, notice, received, incident } = state.fields;
+    const packet = [
+      [t("amount"), amount ? "₹" + amount : ""],
+      [t("notice"), notice],
+      [t("received"), received],
+      [t("incident"), incident],
+    ]
+      .filter(([, value]) => value)
+      .map(([label, value]) => label + " — " + value)
+      .join("\n");
+    setPackets((current) => ({ ...current, [handoffSample]: packet }));
+    setMatter(handoffSample);
+    go("brief");
+  }
+
   useEffect(() => {
     document.documentElement.lang = locales[lang];
     silence();
@@ -521,7 +545,14 @@ function App() {
                 </button>
               </div>
               {result ? (
-                <Report {...{ state, updates, t, lang }} />
+                <>
+                  <Report {...{ state, updates, t, lang }} />
+                  {(handoffSample === 0 || handoffSample === 1) && (
+                    <button className="btn main" onClick={openHandoff}>
+                      {t("bridgeOpen")}
+                    </button>
+                  )}
+                </>
               ) : (
                 <Review
                   {...{ state, setState, t }}
@@ -531,7 +562,23 @@ function App() {
             </>
           )
         ) : section === "brief" ? (
-          <Briefcase t={t} lang={lang} />
+          <Briefcase
+            t={t}
+            lang={lang}
+            idx={matter}
+            pick={setMatter}
+            history={bridge[matter] ?? []}
+            samplePacket={packets[matter]}
+            update={(role, event) =>
+              setBridge((current) => {
+                const history = current[matter] ?? [];
+                const next = advanceBridge(history, role, event);
+                return next === history
+                  ? current
+                  : { ...current, [matter]: next };
+              })
+            }
+          />
         ) : (
           <Watcher
             t={t}

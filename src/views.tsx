@@ -1,3 +1,5 @@
+import { BridgeWorkspace } from "./BridgeWorkspace";
+import { type BridgeEvent, type BridgeEvents, type BridgeRole } from "./bridge";
 import { useState, useEffect, useRef } from "react";
 import { checkSample, type Check as CloudCheck } from "./cloud";
 import { unchangedSample } from "./sample";
@@ -640,10 +642,25 @@ const matters = [
 const today = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Asia/Kolkata",
 }).format(new Date());
-export function Briefcase({ t, lang }: { t: T; lang: number }) {
-  const [idx, pick] = useState(0),
-    item = matters[idx],
-    date = dateText(shift(today, 28 + idx), lang);
+export function Briefcase({
+  t,
+  lang,
+  idx,
+  pick,
+  history,
+  update,
+  samplePacket,
+}: {
+  t: T;
+  lang: number;
+  idx: number;
+  pick: (idx: number) => void;
+  history: BridgeEvents;
+  update: (role: BridgeRole, event: BridgeEvent) => void;
+  samplePacket?: string;
+}) {
+  const item = matters[idx];
+  const date = dateText(shift(today, 28 + idx), lang);
   const message = t("update") + " " + date + ".";
   return (
     <>
@@ -693,11 +710,12 @@ export function Briefcase({ t, lang }: { t: T; lang: number }) {
               {"\n"}Hearing adjourned to {date}. {item[4]} {item[5]}
             </pre>
           </details>
-          <h4>Client update</h4>
-          <p>{message}</p>
-          <CopyText t={t} value={message} />
         </section>
       </div>
+      <BridgeWorkspace
+        key={idx}
+        {...{ t, history, update, samplePacket, message }}
+      />
     </>
   );
 }
