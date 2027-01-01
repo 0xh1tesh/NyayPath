@@ -1,6 +1,6 @@
 # Deploy the NyayPath hackathon demo
 
-The release serves the reader over HTTPS and checks three fictional examples through a public AWS API. Keep the app in demo mode while legal and language reviews are outstanding. Making the site public does not enable legal advice for personal documents.
+The release serves the reader over HTTPS and checks three fictional examples through a public AWS API. Keep the app in demo mode while legal review is outstanding. Making the site public does not enable legal advice for personal documents.
 
 ## Build without an AWS account
 
@@ -79,7 +79,7 @@ Deliberate differences from the design doc, for the hackathon:
 - Sign-in uses SRP (USER_SRP_AUTH), so the password never leaves the browser. Password auth is disabled on the app client.
 - Two-step verification (TOTP authenticator app) is optional and set up by each user under Security. It is recommended but not enforced for lawyer accounts, because Cognito access tokens carry no MFA claim the API could check.
 - Cognito's default email sender is used, which has a low daily limit. Moving to SES needs a verified domain and production access, which takes about a day.
-- The live workspace UI is translated into all eight languages, but the translations are unreviewed. Messages, notes and document names that people type are shown as written.
+- The live workspace UI is translated into all eight languages, and the project team has reviewed the translations. Messages, notes and document names that people type are shown as written.
 
 ## Move to another AWS account
 

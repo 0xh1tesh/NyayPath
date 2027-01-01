@@ -33,6 +33,6 @@ Development used OpenAI Codex, Claude Code and UI UX Pro Max. See [asset and lic
 ## Submission checklist
 
 - Push the intended release to the [public NyayPath repository](https://github.com/0xh1tesh/NyayPath).
-- The stack is deployed at https://demo.dfzsckixulg9z.amplifyapp.com. Give judges the fictional demo logins privately in the submission form, not in the repository.
+- The stack was deployed for judging and has since been taken offline. Give judges the fictional demo logins privately in the submission form, not in the repository.
 - Upload the final video to YouTube as public or unlisted and confirm it plays signed out.
 - Submit the repository, video and writeup once per team through the [Winter Hacks event page](https://www.wemakedevs.org/aws/winter). Confirm the deadline there and check the [official rules](https://www.wemakedevs.org/aws/rules).

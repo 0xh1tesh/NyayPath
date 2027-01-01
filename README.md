@@ -13,7 +13,7 @@ The prototype was developed for the AWS Winter Hacks event in December 2026. The
 ## What the demo does
 
 - Reads PDF and image documents in the browser with OCR.
-- Accepts typed or dictated text, with interface options in English, Hindi, Telugu, Tamil, Marathi, Kannada, Bengali and Malayalam. The non-English text is machine-drafted and has not yet been reviewed by native speakers.
+- Accepts typed or dictated text, with interface options in English, Hindi, Telugu, Tamil, Marathi, Kannada, Bengali and Malayalam. The non-English text was machine-drafted, then reviewed by the project team.
 - Lets users compare and correct extracted details beside the original notice.
 - Demonstrates source-based rule explanations and a simulated law update using clearly fictional scenarios.
 - Shows a fictional client and lawyer handoff with an invitation, evidence request, shared finding, and draft approval.
@@ -22,7 +22,7 @@ The prototype was developed for the AWS Winter Hacks event in December 2026. The
 - Includes an AWS deployment package for Amplify, API Gateway, Lambda, Step Functions and DynamoDB. Its sample API checks built-in example IDs only.
 - Deploys the Bridge with Cognito, a JWT-protected HTTP API, Lambda, single-table DynamoDB, a private versioned S3 bucket, an S3-triggered upload validator and a daily EventBridge reminder job.
 
-The demo is a prototype, not legal advice. Notices read by the notice reader stay in the browser. Only what a signed-in user deliberately sends to the Bridge is stored in AWS Mumbai, and only matter members can see it. Personal-document conclusions and computed deadlines remain gated until independent legal and language review. The AWS sample endpoint is public after deployment, with a small request throttle and daily workflow quota.
+The demo is a prototype, not legal advice. Notices read by the notice reader stay in the browser. Only what a signed-in user deliberately sends to the Bridge is stored in AWS Mumbai, and only matter members can see it. Personal-document conclusions and computed deadlines remain gated until independent legal review. The AWS sample endpoint is public after deployment, with a small request throttle and daily workflow quota.
 
 ## Run locally
 
@@ -58,7 +58,7 @@ npm run release
 npm run rehearse
 ```
 
-These commands test and package the website, infrastructure and six Lambda functions. They do not deploy. When deploying to your own AWS account, first check that credits are posted, eligible for the chosen services, and sufficient for the expected usage. Follow the [AWS deployment guide](docs/deployment.md). AWS deployment targets Mumbai (`ap-south-1`). The demo is deployed at https://demo.dfzsckixulg9z.amplifyapp.com.
+These commands test and package the website, infrastructure and six Lambda functions. They do not deploy. When deploying to your own AWS account, first check that credits are posted, eligible for the chosen services, and sufficient for the expected usage. Follow the [AWS deployment guide](docs/deployment.md). AWS deployment targets Mumbai (`ap-south-1`). The hosted demo is offline while it moves to a new AWS account.
 
 ## Repository guide
 
