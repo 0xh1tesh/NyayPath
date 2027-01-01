@@ -47,7 +47,14 @@ export function exportData(aws) {
   assert.equal(files.length, 0, "The Bridge has uploaded files, which this script does not copy");
   const lawyers = aws("cognito-idp", "list-users-in-group", "--user-pool-id", pool, "--group-name", "lawyer")
     .Users.map((u) => u.Username);
-  const users = aws("cognito-idp", "list-users", "--user-pool-id", pool).Users.map((u) => ({
+  const found = aws("cognito-idp", "list-users", "--user-pool-id", pool).Users;
+  // Import recreates every account as enabled with a verified email, so each must already be that.
+  assert(
+    found.every((u) => u.Enabled && u.UserStatus !== "UNCONFIRMED" && attr(u.Attributes, "email_verified") === "true"),
+    "An account is disabled or has an unverified email. Delete it or fix it first",
+  );
+  assert.equal(new Set(found.map((u) => attr(u.Attributes, "email").toLowerCase())).size, found.length, "Two accounts share an email");
+  const users = found.map((u) => ({
     sub: attr(u.Attributes, "sub"),
     email: attr(u.Attributes, "email"),
     name: attr(u.Attributes, "name"),
@@ -79,6 +86,11 @@ export function importData(aws, dump, google) {
       if (e.code !== "UsernameExistsException") throw e;
     }
     const created = cognito("admin-get-user", ...who);
+    // Sign-up is public, so someone else could already hold this email without having proved it is theirs.
+    assert(
+      created.Enabled && attr(created.UserAttributes, "email_verified") === "true",
+      "An account in the new pool has an unverified email or is disabled. Check it in Cognito before running this again",
+    );
     if (created.UserStatus !== "CONFIRMED") {
       const password = "Np-" + randomBytes(12).toString("base64url") + "9a";
       viaFile({ UserPoolId: pool, Username: u.email, Password: password, Permanent: true }, (file) =>
