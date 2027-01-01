@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { readFileSync } from "node:fs";
-import { importData } from "../scripts/migrate.mjs";
+import { exportData, importData } from "../scripts/migrate.mjs";
 
 const row = (PK, SK, extra = {}) => ({ PK: { S: PK }, SK: { S: SK }, ...extra });
 const dump = {
@@ -24,7 +24,7 @@ function fakeAws() {
       if (user) throw Object.assign(Error(), { code: "UsernameExistsException" });
       const email = flag("--username");
       const sub = "new-" + email[0];
-      users[email] = { Username: sub, UserStatus: "FORCE_CHANGE_PASSWORD", UserAttributes: [{ Name: "sub", Value: sub }] };
+      users[email] = { Username: sub, Enabled: true, UserStatus: "FORCE_CHANGE_PASSWORD", UserAttributes: [{ Name: "sub", Value: sub }, { Name: "email_verified", Value: "true" }] };
     } else if (command === "admin-get-user") return structuredClone(user);
     else if (command === "admin-set-user-password") {
       const input = JSON.parse(readFileSync(flag("--cli-input-json").slice(7), "utf8"));
@@ -43,7 +43,7 @@ function fakeAws() {
     } else throw Error("Unexpected " + service + " " + command);
     return {};
   };
-  return { aws, rows, links, groups };
+  return { aws, users, rows, links, groups };
 }
 
 test("moves accounts and records to the new IDs, and a second run changes nothing", () => {
@@ -66,4 +66,28 @@ test("without Google sign-in, no Google account is linked", () => {
   const { aws, links } = fakeAws();
   importData(aws, dump, false);
   expect(links).toEqual([]);
+});
+
+test("stops before copying anything if someone else holds an unverified copy of an email", () => {
+  const { aws, users, rows, groups } = fakeAws();
+  users["a@nyaypath.test"] = { Username: "x", Enabled: true, UserStatus: "CONFIRMED", UserAttributes: [{ Name: "sub", Value: "x" }, { Name: "email_verified", Value: "false" }] };
+  expect(() => importData(aws, dump, true)).toThrow(/unverified email/);
+  expect(groups).toEqual([]);
+  expect(rows.size).toBe(0);
+});
+
+test("export refuses disabled, unverified and duplicate accounts", () => {
+  const user = (email, verified = "true", Enabled = true) => ({
+    Username: email, Enabled, UserStatus: "CONFIRMED",
+    Attributes: Object.entries({ sub: email, email, name: "N", email_verified: verified }).map(([Name, Value]) => ({ Name, Value })),
+  });
+  const run = (...Users) => exportData((_service, command) => ({
+    "describe-stack-resource": { StackResourceDetail: { PhysicalResourceId: "x" } },
+    "list-object-versions": {}, "list-users-in-group": { Users: [] }, "list-users": { Users },
+    "get-caller-identity": { Account: "1" }, scan: { Items: [] },
+  })[command]);
+  expect(run(user("a@x.test")).users).toHaveLength(1);
+  expect(() => run(user("a@x.test", "true", false))).toThrow(/disabled/);
+  expect(() => run(user("a@x.test", "false"))).toThrow(/unverified/);
+  expect(() => run(user("a@x.test"), user("A@x.test"))).toThrow(/share/);
 });
