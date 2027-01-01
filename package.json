@@ -10,6 +10,7 @@
     "release": "npm test && npm run build && npm run preflight && node scripts/rehearse.mjs --package",
     "rehearse": "node scripts/rehearse.mjs",
     "deploy": "node scripts/deploy.mjs",
+    "migrate": "node scripts/migrate.mjs",
     "smoke": "node scripts/deploy.mjs --smoke",
     "preflight": "node scripts/preflight.mjs",
     "preflight:aws": "node scripts/preflight.mjs --aws",

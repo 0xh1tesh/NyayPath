@@ -1,0 +1,65 @@
+import { expect, test } from "vitest";
+import { readFileSync } from "node:fs";
+import { importData } from "../scripts/migrate.mjs";
+
+const row = (PK, SK, extra = {}) => ({ PK: { S: PK }, SK: { S: SK }, ...extra });
+const dump = {
+  users: [
+    { sub: "old-a", email: "a@nyaypath.test", name: "A, B", lawyer: true },
+    { sub: "old-g", email: "g@nyaypath.test", name: "G", lawyer: false, google: "1234" },
+  ],
+  items: [
+    row("USER#old-a", "PROFILE"),
+    row("MATTER#1", "MEMBER#old-g", { by: { S: "old-a" } }),
+    ...Array.from({ length: 40 }, (_, i) => row("MATTER#1", "MSG#" + i)),
+  ],
+};
+function fakeAws() {
+  const users = {}, rows = new Map(), links = [], groups = [];
+  const aws = (service, command, ...args) => {
+    const flag = (name) => args[args.indexOf(name) + 1];
+    const user = users[flag("--username")];
+    if (command === "describe-stack-resource") return { StackResourceDetail: { PhysicalResourceId: flag("--logical-resource-id") } };
+    if (command === "admin-create-user") {
+      if (user) throw Object.assign(Error(), { code: "UsernameExistsException" });
+      const email = flag("--username");
+      const sub = "new-" + email[0];
+      users[email] = { Username: sub, UserStatus: "FORCE_CHANGE_PASSWORD", UserAttributes: [{ Name: "sub", Value: sub }] };
+    } else if (command === "admin-get-user") return structuredClone(user);
+    else if (command === "admin-set-user-password") user.UserStatus = "CONFIRMED";
+    else if (command === "admin-add-user-to-group") groups.push(flag("--username"));
+    else if (command === "admin-link-provider-for-user") {
+      links.push(flag("--source-user"));
+      users["g@nyaypath.test"].UserAttributes.push({ Name: "identities", Value: '[{"userId":"1234"}]' });
+    } else if (command === "scan") return { Items: [...rows.values()] };
+    else if (command === "batch-write-item") {
+      const batch = JSON.parse(readFileSync(flag("--request-items").slice(7), "utf8")).BridgeTable;
+      expect(batch.length).toBeLessThanOrEqual(25);
+      for (const { PutRequest: { Item } } of batch) rows.set(Item.PK.S + "|" + Item.SK.S, Item);
+    } else throw Error("Unexpected " + service + " " + command);
+    return {};
+  };
+  return { aws, rows, links, groups };
+}
+
+test("moves accounts and records to the new IDs, and a second run changes nothing", () => {
+  const { aws, rows, links, groups } = fakeAws();
+  const first = importData(aws, dump, true);
+  expect(first.copied).toBe(42);
+  expect(first.passwords).toHaveLength(2);
+  expect(rows.get("MATTER#1|MEMBER#new-g").by.S).toBe("new-a");
+  expect(JSON.stringify([...rows.values()])).not.toContain("old-");
+  expect(groups).toEqual(["a@nyaypath.test"]);
+  expect(links).toHaveLength(1);
+
+  rows.get("USER#new-a|PROFILE").changed = { S: "later" };
+  expect(importData(aws, dump, true)).toEqual({ passwords: [], copied: 0 });
+  expect(rows.get("USER#new-a|PROFILE").changed.S).toBe("later");
+  expect(links).toHaveLength(1);
+});
+
+test("without Google sign-in, no Google account is linked", () => {
+  const { aws, links } = fakeAws();
+  importData(aws, dump, false);
+  expect(links).toEqual([]);
+});

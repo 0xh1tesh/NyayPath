@@ -81,6 +81,16 @@ Deliberate differences from the design doc, for the hackathon:
 - Cognito's default email sender is used, which has a low daily limit. Moving to SES needs a verified domain and production access, which takes about a day.
 - The live workspace UI is translated into all eight languages, but the translations are unreviewed. Messages, notes and document names that people type are shown as written.
 
+## Move to another AWS account
+
+Run `npm run migrate -- export` while the old account still works. It saves the Bridge records and accounts to `private/migration.json` (ignored by Git, contains personal details). Create an administrator IAM user in the new account, save its keys with `aws configure --profile nyaypath-new`, then run the following. `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are optional and turn on Google sign-in.
+
+```sh
+npm run migrate -- import --account NEW_ACCOUNT_NUMBER --credits-confirmed
+```
+
+It deploys the release, recreates the accounts with new passwords (printed once) and copies the records. It is safe to run again: existing records are never overwritten. Passwords and authenticator-app setups cannot be moved. Uploaded files are not supported, so the export stops if there are any. For later deployments to the new account, set `NYAYPATH_PROFILE=nyaypath-new`.
+
 ## Verify, recover and remove
 
 The automatic smoke test checks homepage identity, security headers, API configuration, script and WebAssembly content types, CORS and all three sample outcomes. To repeat it against the current release, run the following. Each successful pass uses three quota slots and writes synthetic traces.

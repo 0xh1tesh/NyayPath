@@ -7,7 +7,7 @@ import { verifyRelease } from "./bundle.mjs";
 
 const stack = "nyaypath-demo";
 const region = "ap-south-1";
-const target = ["--region", region, "--profile", "nyaypath"];
+const target = ["--region", region, "--profile", process.env.NYAYPATH_PROFILE ?? "nyaypath"];
 const stackArgs = ["--stack-name", stack];
 const branchArgs = ["--branch-name", "demo"];
 const env = {
@@ -154,7 +154,8 @@ function googleArgs() {
   const id = process.env.GOOGLE_CLIENT_ID;
   if (!id) return [];
   assert(/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(id), "GOOGLE_CLIENT_ID is not a Google web client ID");
-  return ["--parameter-overrides", `GoogleClientId=${id}`];
+  const prefix = process.env.GOOGLE_AUTH_PREFIX;
+  return ["--parameter-overrides", `GoogleClientId=${id}`, ...(prefix ? [`AuthPrefix=${prefix}`] : [])];
 }
 export const siteConfig = (out) => ({
   api: out.ApiUrl,

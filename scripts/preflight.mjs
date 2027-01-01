@@ -176,7 +176,7 @@ if (process.argv.includes("--aws")) {
       run("aws", [
         ...args,
         "--profile",
-        "nyaypath",
+        process.env.NYAYPATH_PROFILE ?? "nyaypath",
         "--region",
         "ap-south-1",
         "--output",

@@ -17,6 +17,10 @@ Parameters:
     Type: String
     Default: ''
     Description: Google OAuth web client ID. Leave empty to deploy without Google sign-in.
+  AuthPrefix:
+    Type: String
+    Default: nyaypath-demo
+    Description: Cognito sign-in domain prefix. Unique across all AWS accounts in the region.
 Conditions:
   HasGoogle: !Not [!Equals [!Ref GoogleClientId, '']]
 Resources:
@@ -36,7 +40,7 @@ Resources:
               - key: X-Content-Type-Options
                 value: nosniff
               - key: Content-Security-Policy
-                value: "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' blob: data: https://*.execute-api.ap-south-1.amazonaws.com https://cognito-idp.ap-south-1.amazonaws.com https://${AWS::StackName}.auth.${AWS::Region}.amazoncognito.com https://${AWS::StackName}-docs-${AWS::AccountId}.s3.ap-south-1.amazonaws.com"
+                value: "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' blob: data: https://*.execute-api.ap-south-1.amazonaws.com https://cognito-idp.ap-south-1.amazonaws.com https://${AuthPrefix}.auth.${AWS::Region}.amazoncognito.com https://${AWS::StackName}-docs-${AWS::AccountId}.s3.ap-south-1.amazonaws.com"
       Tags:
         - { Key: Project, Value: NyayPath }
   WebBranch:
@@ -236,7 +240,7 @@ Resources:
     Condition: HasGoogle
     Properties:
       UserPoolId: !Ref BridgeUsers
-      Domain: !Ref AWS::StackName
+      Domain: !Ref AuthPrefix
   BridgeGoogle:
     Type: AWS::Cognito::UserPoolIdentityProvider
     Condition: HasGoogle

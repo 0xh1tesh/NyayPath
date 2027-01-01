@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 
 const region = "ap-south-1";
-const base = ["--profile", "nyaypath", "--region", region, "--output", "json"];
+const base = ["--profile", process.env.NYAYPATH_PROFILE ?? "nyaypath", "--region", region, "--output", "json"];
 const aws = (...args) => {
   const out = execFileSync("aws", [...args, ...base], { encoding: "utf8" });
   return out.trim() ? JSON.parse(out) : null;
