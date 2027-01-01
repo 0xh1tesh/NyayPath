@@ -26,7 +26,11 @@ function fakeAws() {
       const sub = "new-" + email[0];
       users[email] = { Username: sub, UserStatus: "FORCE_CHANGE_PASSWORD", UserAttributes: [{ Name: "sub", Value: sub }] };
     } else if (command === "admin-get-user") return structuredClone(user);
-    else if (command === "admin-set-user-password") user.UserStatus = "CONFIRMED";
+    else if (command === "admin-set-user-password") {
+      const input = JSON.parse(readFileSync(flag("--cli-input-json").slice(7), "utf8"));
+      expect(input).toMatchObject({ UserPoolId: "BridgeUsers", Permanent: true });
+      users[input.Username].UserStatus = "CONFIRMED";
+    }
     else if (command === "admin-add-user-to-group") groups.push(flag("--username"));
     else if (command === "admin-link-provider-for-user") {
       links.push(flag("--source-user"));

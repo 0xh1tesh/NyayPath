@@ -81,7 +81,9 @@ export function importData(aws, dump, google) {
     const created = cognito("admin-get-user", ...who);
     if (created.UserStatus !== "CONFIRMED") {
       const password = "Np-" + randomBytes(12).toString("base64url") + "9a";
-      cognito("admin-set-user-password", ...who, "--password", password, "--permanent");
+      viaFile({ UserPoolId: pool, Username: u.email, Password: password, Permanent: true }, (file) =>
+        aws("cognito-idp", "admin-set-user-password", "--cli-input-json", file),
+      );
       passwords.push({ email: u.email, password });
     }
     if (u.lawyer) cognito("admin-add-user-to-group", ...who, "--group-name", "lawyer");
